@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tree Test - LOD chain</title>
+<!-- (mr-trees, 8 Dec 2026) The user's LOD chain before it goes into the game: LOD0 mesh to 30 m, a 12 x 12 / 512 px impostor
+     to 200 m, an 8 x 8 / 256 px impostor to 500 m, an 8 x 8 / 128 px impostor past that - over a 32 x 32 forest (25 m apart)
+     seen from the ground, a 30 m tower and the RTS camera. Other chains beside it for comparison. Reuses ../app.js (the
+     lab's tree, baker and impostor shader). -->
+<style>
+  html, body { margin: 0; background: #0f1013; color: #ddd; font: 13px system-ui, sans-serif; overflow: hidden; }
+  #bar { position: absolute; top: 0; left: 0; right: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 6px 10px; background: #0f1013e6; z-index: 2; }
+  button, select { background: #2a3550; color: #fff; border: 0; padding: 5px 10px; border-radius: 4px; cursor: pointer; font: 13px system-ui; }
+  button:disabled { opacity: 0.5; }
+  a { color: #84b9f3; }
+  #hud { position: absolute; left: 10px; top: 84px; font: 12px Consolas, monospace; background: #000a; padding: 6px 9px; border-radius: 4px; white-space: pre; z-index: 2; pointer-events: none; }
+  #res { position: absolute; right: 10px; top: 84px; bottom: 10px; width: 640px; overflow: auto; font: 12px Consolas, monospace; background: #000c; padding: 6px 9px; border-radius: 4px; display: none; z-index: 2; }
+  #res table { border-collapse: collapse; margin: 6px 0; } #res td, #res th { border-bottom: 1px solid #333; padding: 2px 6px; text-align: right; } #res td:first-child, #res th:first-child { text-align: left; }
+  #res th { color: #9db6e0; font-weight: normal; }
+  #log { position: absolute; left: 10px; bottom: 8px; font: 11px Consolas, monospace; color: #a1a1aa; white-space: pre; z-index: 2; pointer-events: none; max-height: 30vh; overflow: hidden; }
+  .key i { display: inline-block; width: 10px; height: 10px; margin: 0 4px 0 10px; vertical-align: -1px; border-radius: 2px; }
+</style>
+<script>globalThis.TREE_TEST_LIB = true;</script>
+<script type="importmap">
+{ "imports": {
+  "three": "/vendor/three/build/three.webgpu.js",
+  "three/webgpu": "/vendor/three/build/three.webgpu.js",
+  "three/tsl": "/vendor/three/build/three.tsl.js",
+  "three/addons/": "/vendor/three/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="bar"><b>LOD chain</b>
+  <button id="toggle" style="background:#7a4a12">Huang's / Claude</button>
+  <select id="chain"></select>
+  <select id="card"><option value="quad">Card: square (2 triangles)</option><option value="star">Card: star (16 triangles)</option></select>
+  <select id="cam"><option value="ground">Camera: ground, eye 2 m</option><option value="tower">Camera: 30 m up</option><option value="rts">Camera: RTS (120 m up)</option></select>
+  <button id="fly">Fly forward</button><button id="tint">Tier colours: off</button><button id="shadow">Shadows: on</button>
+  <button id="measure" disabled>Measure</button>
+  <span class="key" id="key"></span>
+  <a href="../findings.html" target="_blank">Findings</a> <a href="../">Lab</a>
+  <span style="color:#888">WASD move &middot; Q/E down/up &middot; Shift fast &middot; drag: look &middot; T: switch method</span>
+</div>
+<div id="hud">loading...</div>
+<div id="res"></div>
+<div id="log"></div>
+<script type="module" src="./chain.js"></script>
+</body>
+</html>

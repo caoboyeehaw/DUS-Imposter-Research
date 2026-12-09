@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tree Test - findings (8 Dec 2026)</title>
+<!-- (mr-trees, 8 Dec 2026) Every measured result for the tree impostor work: the Tree Test page (this site, 441 and 1,024
+     trees) and the game rig rounds R92-R99 (Bakhmut / Odessa). Numbers are copied from the lab's results JSON and the
+     game rig's logs. -->
+<style>
+  :root { --surface-1: #191919; --surface-2: #222326; --line: #333; --text-primary: #efefef; --text-secondary: #9c9c9c;
+          --series-1: #338ced; --series-2: #e76624; --grid: #2c2c2c; }
+  html, body { margin: 0; background: var(--surface-1); color: var(--text-primary); font: 14px/1.5 system-ui, sans-serif; }
+  main { max-width: 1180px; margin: 0 auto; padding: 18px 22px 60px; }
+  nav { position: sticky; top: 0; background: #141414ee; border-bottom: 1px solid var(--line); padding: 8px 22px; z-index: 5; font-size: 13px; }
+  nav a { color: var(--text-secondary); margin-right: 14px; text-decoration: none; }
+  nav a:hover { color: var(--text-primary); }
+  h1 { font-size: 24px; margin: 6px 0 2px; } h2 { font-size: 19px; margin: 38px 0 6px; border-top: 1px solid var(--line); padding-top: 22px; }
+  h3 { font-size: 15px; margin: 22px 0 6px; color: var(--text-primary); }
+  p, li { color: #cfcfcf; max-width: 980px; } .sub { color: var(--text-secondary); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 14px 0; }
+  .tile { background: var(--surface-2); border-radius: 8px; padding: 12px 14px; }
+  .tile b { display: block; font-size: 26px; font-weight: 600; } .tile span { color: var(--text-secondary); font-size: 12.5px; }
+  table { border-collapse: collapse; margin: 8px 0 4px; font: 12.5px Consolas, monospace; display: block; overflow-x: auto; max-width: 100%; }
+  th, td { border-bottom: 1px solid var(--line); padding: 4px 10px; text-align: right; white-space: nowrap; }
+  th { color: var(--text-secondary); font-weight: normal; } td:first-child, th:first-child { text-align: left; }
+  tr.hi td { background: #1f2a3a; }
+  .chart { background: var(--surface-2); border-radius: 8px; padding: 10px 12px 6px; margin: 10px 0; position: relative; }
+  .chart .ttl { font-weight: 600; } .chart .note { color: var(--text-secondary); font-size: 12.5px; }
+  .legend { display: flex; gap: 16px; font-size: 12.5px; color: var(--text-secondary); margin: 4px 0; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -2px; }
+  details { margin: 2px 0 6px; } summary { color: var(--text-secondary); font-size: 12.5px; cursor: pointer; }
+  svg text { fill: var(--text-secondary); font: 11.5px system-ui, sans-serif; } svg .val { fill: var(--text-primary); }
+  #tip { position: fixed; pointer-events: none; background: #000d; color: #fff; font: 12px system-ui; padding: 5px 8px; border-radius: 4px; display: none; z-index: 9; white-space: pre; }
+  .pics { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+  figure { margin: 0; } figure img { width: 100%; border-radius: 6px; display: block; cursor: zoom-in; }
+  figcaption { color: var(--text-secondary); font-size: 12.5px; margin-top: 3px; }
+  img.wide { width: 100%; border-radius: 6px; cursor: zoom-in; }
+  .tag { display: inline-block; font-size: 11.5px; padding: 1px 7px; border-radius: 9px; border: 1px solid #555; margin-right: 6px; }
+  .ok { border-color: #0aac23; } .open { border-color: #f18a59; } .no { border-color: #dc3c3d; }
+  #zoom { position: fixed; inset: 0; background: #000e; display: none; z-index: 10; cursor: zoom-out; }
+  #zoom img { max-width: 98vw; max-height: 96vh; position: absolute; inset: 0; margin: auto; }
+  a { color: #84b9f3; }
+</style>
+</head>
+<body>
+<nav><a href="/">&larr; Tree Test (live)</a><a href="#summary">Summary</a><a href="#game">In game</a><a href="#look">Look vs LOD0</a><a href="#dolly">Close range</a><a href="#sun">Sun &amp; shadows</a><a href="#lab">Tree Test lab</a><a href="#cards">Card shapes</a><a href="#flicker">Flicker</a><a href="#open">Open items</a></nav>
+<main>
+<h1>Tree impostors: findings</h1>
+<div class="sub">8 Dec 2026, 6:40 pm. Tree: Florasynth plane (fl_plane, LOD0 = 28,636 triangles). In game: Bakhmut 1 km and Odessa revamp maps, rig rounds R92&ndash;R99. Lab: this site, 1280&times;720, 4&times; MSAA.</div>
+
+<section id="summary">
+<div class="tiles">
+  <div class="tile"><b>+36 %</b><span>fps on Bakhmut with every tree an impostor (65.7 &rarr; 89.3 fps)</span></div>
+  <div class="tile"><b>5.5&times;</b><span>less GPU time than LOD0 meshes for 1,024 trees (14.17 &rarr; 2.56 ms)</span></div>
+  <div class="tile"><b>1 draw</b><span>for the impostors vs 31&ndash;33 for the mesh chain (same view)</span></div>
+  <div class="tile"><b>0</b><span>trees vanish, 2 m to 600 m, in game and in the lab</span></div>
+  <div class="tile"><b>61 % / 33 %</b><span>look vs LOD0 at 28 m / 120 m &mdash; the same as the game's own LOD2 (60 % / 32 %)</span></div>
+  <div class="tile"><b>not yet</b><span>impostor-only switch stays OFF: close range (2&ndash;18 m) still wrong, fix queued</span></div>
+</div>
+<p><span class="tag ok">proven</span>lighting follows the world clock &middot; shadows turn with the sun &middot; no tree disappears at any range &middot; draws 33 &rarr; 1 &middot; no view snapping with the 3-view blend.<br>
+<span class="tag open">open</span>close-range look under crowns (fix d46d5442e waiting for round R100) &middot; impostor slightly lighter / flatter than LOD0 at 120 m &middot; shadow flicker while the camera moves.</p>
+</section>
+
+<h2 id="game">In game: frame rate</h2>
+<div class="chart" id="c-fps"></div>
+<table>
+<tr><th>map (R92, pan, 3 windows)</th><th>fps OFF</th><th>fps ON</th><th>main ms OFF</th><th>main ms ON</th><th>card ms OFF</th><th>card ms ON</th></tr>
+<tr><td>Bakhmut 1 km</td><td>65.7</td><td>89.3</td><td>14.92</td><td>10.36</td><td>7.32</td><td>8.06</td></tr>
+<tr><td>Odessa</td><td>52.7</td><td>57.6</td><td>18.81</td><td>17.20</td><td>9.40</td><td>8.94</td></tr>
+</table>
+<h3>Star-shaped card vs square card (R97, impostors only)</h3>
+<table>
+<tr><th>map</th><th>fps square</th><th>fps star</th><th>main ms</th><th>card ms</th><th>verdict</th></tr>
+<tr><td>Bakhmut</td><td>110.4 (sd 45.9)</td><td>116.7 (sd 50.7)</td><td>8.14 &rarr; 7.91</td><td>8.57 &rarr; 8.21</td><td>&minus;0.36 ms</td></tr>
+<tr><td>Odessa</td><td>125.5</td><td>122.6</td><td>6.92 &rarr; 7.53</td><td>11.65 &rarr; 12.03</td><td>+0.38 ms</td></tr>
+</table>
+<p class="sub">The star card is a wash in game (it saves ~20 % impostor GPU time in the lab, but the impostors are a small part of a game frame).</p>
+
+<h2 id="look">How close each tree level looks to LOD0 (in game)</h2>
+<p>Same tree, same paused instant, wind off, scored against LOD0 in the same app. <b>look %</b> = structural similarity of brightness averaged in blocks; <b>dE</b> = colour difference of the tree's mean colour (OKLab &times;100; under 2 is not visibly different).</p>
+<div class="chart" id="c-look"></div>
+<table>
+<tr><th>level</th><th>28 m look %</th><th>28 m dE</th><th>120 m look %</th><th>120 m dE</th><th>draws</th></tr>
+<tr><td>LOD1</td><td>99.9</td><td>0.06</td><td>99.5</td><td>0.08</td><td>~33</td></tr>
+<tr><td>LOD2</td><td>59.7</td><td>2.63</td><td>31.9</td><td>0.62</td><td>~33</td></tr>
+<tr><td>LOD3</td><td>59.7</td><td>&mdash;</td><td>32.8</td><td>0.63</td><td>~31</td></tr>
+<tr><td>Florasynth sheet billboard</td><td>60.3</td><td>&mdash;</td><td>33.0</td><td>3.39</td><td>1</td></tr>
+<tr class="hi"><td>Impostor (R98)</td><td>60.9</td><td>1.65</td><td>32.6</td><td>3.91</td><td>1</td></tr>
+</table>
+<p class="sub">LOD2 and LOD3 are the same picture (fl_plane ships only LOD0 / LOD0S / LOD1 meshes). The impostor matches LOD2/LOD3 in shape; at 120 m it is lighter and a little yellower (mean RGB 54/57/29 vs LOD0 45/47/27).</p>
+<div class="pics">
+<figure><img src="findings/tree-lod-compare-28m.png"><figcaption>28 m: LOD0, LOD1, LOD2, LOD3, impostor</figcaption></figure>
+<figure><img src="findings/tree-lod-compare-120m.png"><figcaption>120 m</figcaption></figure>
+<figure><img src="findings/tree-lod-compare-28m-meshes.png"><figcaption>28 m, meshes + sheet billboard</figcaption></figure>
+</div>
+
+<h2 id="dolly">Close range: camera walked out from 2 m to 600 m (in game, impostors only)</h2>
+<p>39 trees (birch, linden, walnut, oak), eye 2.5 m high. Every tree stayed drawn and kept its shadow at every step in both rounds. Frame cost and picture below.</p>
+<div class="chart" id="c-dolly"></div>
+<p><b>R97</b>: crowns turned to black streaks at 12 m. Cause: each picture was read along the camera's straight-ahead line instead of the line it was chosen for (60&ndash;80&deg; apart under a crown).<br>
+<b>R98</b> (fix d5475cb9a): the streaks went, but at 12&ndash;18 m a nearby tree's card squashed into one thin band &mdash; whole-screen dark crowns. Cause: the card still faced the camera's plane.<br>
+<b>Fix d46d5442e</b>: the card now faces the line its pictures are read along. Test: picture kept whole (area &ge; 0.9) vs squashed (&lt; 0.4) before. Waiting for round R100.</p>
+<img class="wide" src="findings/tree-impostor-dolly-2-600m.jpg">
+<div class="sub">R97 strip: top row 2, 3, 5, 8, 12, 18, 28 m; bottom row 43 &ndash; 600 m.</div>
+<div class="pics" style="margin-top:10px">
+<figure><img src="findings/bakhmut_1km_rv_dollyio_dolly-01-3m.jpg"><figcaption>R98, 3 m</figcaption></figure>
+<figure><img src="findings/bakhmut_1km_rv_dollyio_dolly-03-8m.jpg"><figcaption>R98, 8 m</figcaption></figure>
+<figure><img src="findings/bakhmut_1km_rv_dollyio_dolly-04-12m.jpg"><figcaption>R98, 12 m (dark squashed card)</figcaption></figure>
+<figure><img src="findings/bakhmut_1km_rv_dollyio_dolly-05-18m.jpg"><figcaption>R98, 18 m (card covers the screen)</figcaption></figure>
+</div>
+
+<h2 id="sun">Sun and shadows follow the world clock (in game, R97)</h2>
+<p>Bakhmut's densest wood, hours 8, 11, 14, 17, 19:30. The impostor's sun is the world sun at every hour. Chart: share of the ground in shadow at 60 m.</p>
+<div class="chart" id="c-sun"></div>
+<div class="pics">
+<figure><img src="findings/tree-impostor-sun-turn.jpg"><figcaption>Impostors through the day</figcaption></figure>
+<figure><img src="findings/tree-mesh-sun-turn.jpg"><figcaption>Meshes through the day</figcaption></figure>
+</div>
+
+<h2 id="lab">Tree Test lab: 1,024 trees (32 &times; 32)</h2>
+<p>One tree type, every method drawn over the same ground. GPU ms = forest only. Look % / dE averaged over a full turn at 40 m and 150 m against LOD0. Jump = largest change between two frames as the camera turns (LOD0 itself: 2.0).</p>
+<div class="chart" id="c-labms"></div>
+<div class="chart" id="c-lablook"></div>
+<table id="t-lab"></table>
+<h3>Disappearing check (lab)</h3>
+<p>Eye at 3, 6, 10 &hellip; 350 m from the crown, 8 sides; a method "disappears" if it covers under 25 % of the real tree's pixels. Lowest cover found (1.00 = same as LOD0):</p>
+<table id="t-range"></table>
+<img class="wide" src="findings/tree-test-panels-1024.png" style="margin-top:8px">
+
+<h2 id="cards">Card shapes: square vs strips vs star (lab, 1,024 trees)</h2>
+<p>Cutting the empty corners off the card saves GPU time. <b>cut</b> = tree pixels lost by the shape (worst case).</p>
+<div class="chart" id="c-cards"></div>
+<table id="t-cards"></table>
+<img class="wide" src="findings/tree-test-panels-12.png" style="margin-top:8px">
+
+<h2 id="flicker">Shadow flicker while the camera moves (in game, R95)</h2>
+<p>Densest Bakhmut wood, camera 180 m up, panned 0.5 m a frame. Flip = a pixel's brightness goes up then down by more than 8.</p>
+<table>
+<tr><th>variant</th><th>flips moving</th><th>in tree shadow</th><th>flips still</th></tr>
+<tr><td>base</td><td>0.110</td><td>0.113</td><td>0.00056</td></tr>
+<tr><td>every cascade every frame</td><td>0.113</td><td>0.116</td><td>0.0016</td></tr>
+<tr><td>trees cast no shadow</td><td>0.098</td><td>0.100</td><td>0</td></tr>
+<tr><td>no forest</td><td>0.071</td><td>0.073</td><td>0</td></tr>
+<tr><td>LOD frozen</td><td>0.109</td><td>0.112</td><td>0</td></tr>
+</table>
+<p>Not the cascade timing, not LOD switching, not the shadow noise. Trees add about 0.04 of the moving flips. Next suspect: shadow-map texels swim as the camera moves (cascades not snapped to whole texels).</p>
+
+<h2 id="open">Status</h2>
+<ul>
+<li><span class="tag ok">done</span>Impostor-only switch built (<code>ashes.treesImpostorOnly</code>, OFF): no LOD0&ndash;LOD3 meshes, no billboards; every tree an impostor baked from its LOD0.</li>
+<li><span class="tag ok">done</span>12&times;12 views option, 3-view blend (no view snapping), star card, atlas kept under 8192 px.</li>
+<li><span class="tag ok">proven</span>Sun lighting and shadows by world time; nothing disappears 2&ndash;600 m.</li>
+<li><span class="tag open">waiting</span>Close range (2&ndash;18 m): fix d46d5442e, rows dollyio / lodc1 / lodcf1 queued for R100.</li>
+<li><span class="tag open">waiting</span>Darker crown interior (self-shade) comparison: rows lodc2 / lodcf2 in R99.</li>
+<li><span class="tag open">open</span>Close-range cost: 60&ndash;137 ms frames at 2&ndash;8 m with impostors only.</li>
+<li><span class="tag open">open</span>Shadow flicker on camera move.</li>
+<li><span class="tag no">off</span>Switch turned on for you: not until the close-range dolly comes back clean.</li>
+</ul>
+</main>
+<div id="tip"></div><div id="zoom"><img></div>
+<script>
+const S1 = "#338ced", S2 = "#e76624";
+const tip = document.getElementById("tip");
+const show = (e, text) => { tip.textContent = text; tip.style.display = "block"; tip.style.left = (e.clientX + 14) + "px"; tip.style.top = (e.clientY + 12) + "px"; };
+const hide = () => { tip.style.display = "none"; };
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs, parent) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (parent) parent.appendChild(n); return n; };
+const fmt = (v, d) => v == null ? "-" : (+v).toFixed(d);
+
+function head(box, title, note, series) {
+    box.innerHTML = `<div class="ttl">${title}</div>${note ? `<div class="note">${note}</div>` : ""}`;
+    if (series.length > 1) box.insertAdjacentHTML("beforeend", `<div class="legend">${series.map((s) => `<span><i style="background:${s.color}"></i>${s.name}</span>`).join("")}</div>`);
+}
+function dataTable(box, cats, series, unit, d) {
+    box.insertAdjacentHTML("beforeend", `<details><summary>Data table</summary><table><tr><th></th>${series.map((s) => `<th>${s.name}</th>`).join("")}</tr>${cats.map((c, i) => `<tr><td>${c}</td>${series.map((s) => `<td>${fmt(s.values[i], d)} ${unit}</td>`).join("")}</tr>`).join("")}</table></details>`);
+}
+/* horizontal bars, one or two series per category; values labelled at the bar ends */
+function hbars(id, title, note, cats, series, unit, d = 1, max) {
+    const box = document.getElementById(id); head(box, title, note, series);
+    const W = 1120, L = 250, R = 70, bh = 14, gap = 2, group = series.length * (bh + gap) + 10, H = cats.length * group + 22;
+    const top = max || Math.max(...series.flatMap((s) => s.values.filter((v) => v != null))) * 1.05;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%" }, box);
+    for (let t = 0; t <= 4; t++) { const x = L + (W - L - R) * t / 4; el("line", { x1: x, x2: x, y1: 0, y2: H - 18, stroke: "#2c2c2c" }, svg); el("text", { x, y: H - 4, "text-anchor": "middle" }, svg).textContent = fmt(top * t / 4, top < 10 ? 1 : 0); }
+    cats.forEach((c, i) => {
+        const y0 = i * group + 4;
+        el("text", { x: L - 8, y: y0 + group / 2 - 2, "text-anchor": "end", class: "val" }, svg).textContent = c;
+        series.forEach((s, k) => {
+            const v = s.values[i]; if (v == null) return;
+            const y = y0 + k * (bh + gap), w = Math.max(2, (W - L - R) * v / top);
+            const g = el("g", {}, svg);
+            el("path", { d: `M${L},${y} h${w - 4} q4,0 4,4 v${bh - 8} q0,4 -4,4 h${-(w - 4)} z`, fill: s.color }, g);
+            el("rect", { x: L, y: y - 1, width: W - L, height: bh + 2, fill: "transparent" }, g);
+            el("text", { x: L + w + 5, y: y + bh - 3, class: "val" }, g).textContent = fmt(v, d);
+            g.addEventListener("mousemove", (e) => show(e, `${c}\n${s.name}: ${fmt(v, d)} ${unit}`)); g.addEventListener("mouseleave", hide);
+        });
+    });
+    dataTable(box, cats, series, unit, d);
+}
+/* lines over x (log x optional), crosshair tooltip */
+function lines(id, title, note, xs, series, xUnit, unit, logx, d = 1, xLabels) {
+    const box = document.getElementById(id); head(box, title, note, series);
+    const W = 1120, H = 260, L = 50, R = 20, T = 10, B = 30;
+    const X = (v) => L + (W - L - R) * (logx ? Math.log(v / xs[0]) / Math.log(xs[xs.length - 1] / xs[0]) : (v - xs[0]) / (xs[xs.length - 1] - xs[0]));
+    const top = Math.max(...series.flatMap((s) => s.values)) * 1.08, Y = (v) => T + (H - T - B) * (1 - v / top);
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%" }, box);
+    for (let t = 0; t <= 4; t++) { const v = top * t / 4; el("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "#2c2c2c" }, svg); el("text", { x: L - 6, y: Y(v) + 4, "text-anchor": "end" }, svg).textContent = fmt(v, top < 2 ? 2 : 0); }
+    xs.forEach((x, i) => { el("text", { x: X(x), y: H - 10, "text-anchor": "middle" }, svg).textContent = xLabels ? xLabels[i] : x + xUnit; });
+    series.forEach((s, k) => {
+        el("path", { d: s.values.map((v, i) => `${i ? "L" : "M"}${X(xs[i])},${Y(v)}`).join(" "), fill: "none", stroke: s.color, "stroke-width": 2 }, svg);
+        s.values.forEach((v, i) => el("circle", { cx: X(xs[i]), cy: Y(v), r: 4, fill: s.color, stroke: "#222326", "stroke-width": 2 }, svg));
+        const n = s.values.length - 1; el("text", { x: X(xs[n]) - 4, y: Y(s.values[n]) - 8, "text-anchor": "end", class: "val", dy: k ? 26 : 0 }, svg).textContent = s.name;   /* the second name under its end point */
+    });
+    const cross = el("line", { y1: T, y2: H - B, stroke: "#777", "stroke-dasharray": "3 3", visibility: "hidden" }, svg);
+    const hit = el("rect", { x: L, y: T, width: W - L - R, height: H - T - B, fill: "transparent" }, svg);
+    hit.addEventListener("mousemove", (e) => {
+        const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) * W / r.width;
+        let i = 0; xs.forEach((x, k) => { if (Math.abs(X(x) - px) < Math.abs(X(xs[i]) - px)) i = k; });
+        cross.setAttribute("x1", X(xs[i])); cross.setAttribute("x2", X(xs[i])); cross.setAttribute("visibility", "visible");
+        show(e, `${xLabels ? xLabels[i] : xs[i] + xUnit}\n` + series.map((s) => `${s.name}: ${fmt(s.values[i], d)} ${unit}`).join("\n"));
+    });
+    hit.addEventListener("mouseleave", () => { hide(); cross.setAttribute("visibility", "hidden"); });
+    dataTable(box, xs.map((x, i) => xLabels ? xLabels[i] : x + xUnit), series, unit, d);
+}
+
+hbars("c-fps", "Frames per second, impostor-only switch OFF vs ON", "R92 lag pan rows, same build, mean of 3 windows (higher is better)",
+    ["Bakhmut 1 km", "Odessa"], [{ name: "switch OFF (meshes)", color: S1, values: [65.7, 52.7] }, { name: "switch ON (impostors)", color: S2, values: [89.3, 57.6] }], "fps", 1);
+
+hbars("c-look", "Look vs LOD0, in game (%)", "Higher is closer to LOD0. R95 meshes, R98 impostor.",
+    ["LOD1", "LOD2", "LOD3", "Florasynth sheet billboard", "Impostor"],
+    [{ name: "28 m", color: S1, values: [99.9, 59.7, 59.7, 60.3, 60.9] }, { name: "120 m", color: S2, values: [99.5, 31.9, 32.8, 33.0, 32.6] }], "%", 1, 100);
+
+const dx = [2, 3.1, 4.8, 7.5, 11.6, 17.9, 27.8, 43.1, 66.9, 103.7, 160.9, 249.5, 386.9, 600];
+lines("c-dolly", "Frame time vs camera distance, impostors only (ms, lower is better)", "Bakhmut, 39 trees, eye 2.5 m. R98's low 12-18 m numbers come from the broken card covering the screen, not a real gain.",
+    dx, [{ name: "R97 (before)", color: S1, values: [39.3, 59.6, 113.8, 95.9, 90.6, 82.3, 16.1, 19.7, 23.2, 19.5, 22.4, 24.5, 18.2, 20.7] },
+         { name: "R98 (view-line fix)", color: S2, values: [121, 98.7, 136.9, 101.9, 14.8, 13.8, 16, 19.9, 32, 26.8, 24.1, 25, 43.7, 16.5] }], " m", "ms", true, 1);
+
+lines("c-sun", "Ground in shadow by hour of day, 60 m (share)", "The impostors' shadows rise and fall with the meshes' through the day.",
+    [8, 11, 14, 17, 19.5], [{ name: "LOD meshes", color: S1, values: [0.168, 0.177, 0.192, 0.257, 0.060] }, { name: "Impostors", color: S2, values: [0.158, 0.148, 0.172, 0.233, 0.049] }],
+    "", "", false, 3, ["8 am", "11 am", "2 pm", "5 pm", "7:30 pm"]);
+
+fetch("findings/lab-1024.json").then((r) => r.json()).then(({ lab, cards }) => {
+    const M = lab.methods.filter((m) => !/^(3|F) \+/.test(m.name));
+    const names = M.map((m) => m.name.replace(/\s+/g, " "));
+    hbars("c-labms", "Forest GPU time, 1,024 trees (ms, lower is better)", "Median over the turn. Florasynth flat green = LOD0 mesh with flat colours.",
+        names, [{ name: "forest ms", color: S1, values: M.map((m) => m.forestMs) }], "ms", 2);
+    hbars("c-lablook", "Look vs LOD0 over a full turn (%)", "",
+        names, [{ name: "40 m", color: S1, values: M.map((m) => m.lookNear) }, { name: "150 m", color: S2, values: M.map((m) => m.lookFar) }], "%", 1, 100);
+    document.getElementById("t-lab").innerHTML = `<tr><th>method</th><th>forest ms</th><th>+ shadow ms</th><th>draws</th><th>memory MB</th><th>look 40 m</th><th>look 150 m</th><th>dE 40 / 150</th><th>outline match 40 / 150</th><th>jump max (median)</th><th>shadow match</th></tr>` +
+        lab.methods.map((m) => `<tr class="${/12x12/.test(m.name) && !/\+/.test(m.name) ? "hi" : ""}"><td>${m.name}</td><td>${fmt(m.forestMs, 2)}</td><td>${fmt(m.forestMsShadow, 2)}</td><td>${m.drawsForest}</td><td>${fmt(m.memMB, 1)}</td><td>${fmt(m.lookNear, 1)}</td><td>${fmt(m.lookFar, 1)}</td><td>${fmt(m.dENear, 2)} / ${fmt(m.dEFar, 2)}</td><td>${fmt(m.iouNear, 2)} / ${fmt(m.iouFar, 2)}</td><td>${fmt(m.popMaxNear, 2)} (${fmt(m.stepMedNear, 2)})</td><td>${fmt(m.shadowIoU, 2)}</td></tr>`).join("");
+    const ms = M[0].range.map((r) => r.m);
+    document.getElementById("t-range").innerHTML = `<tr><th>method</th>${ms.map((m) => `<th>${m} m</th>`).join("")}</tr>` + M.map((m) => `<tr><td>${m.name}</td>${m.range.map((r) => `<td>${fmt(r.minCover, 2)}</td>`).join("")}</tr>`).join("");
+    const rows = cards.rows, ms3 = ["quad", "strips", "star"], mnames = [...new Set(rows.map((r) => r.method))];
+    const pick = (m, s) => rows.find((r) => r.method === m && r.shape === s);
+    hbars("c-cards", "Forest GPU time by card shape, RTS camera (ms)", "Square = the game's card today. This run had the browser pane hidden: RTS-camera spread up to 2.6 ms, so single rows (A snap star) are noise; see the low / high camera columns.",
+        mnames, [{ name: "square", color: S1, values: mnames.map((m) => pick(m, "quad").forestRts) }, { name: "star", color: S2, values: mnames.map((m) => pick(m, "star").forestRts) }], "ms", 2);
+    document.getElementById("t-cards").innerHTML = `<tr><th>method</th><th>shape</th><th>ms low cam</th><th>ms RTS</th><th>ms high cam</th><th>card area kept 150 m</th><th>cut worst px</th><th>cut worst %</th></tr>` +
+        mnames.flatMap((m) => ms3.map((s) => { const r = pick(m, s); return `<tr class="${s === "star" && /12x12/.test(m) ? "hi" : ""}"><td>${s === "quad" ? m : ""}</td><td>${s === "quad" ? "square" : s}</td><td>${fmt(r.forestLow, 2)}</td><td>${fmt(r.forestRts, 2)}</td><td>${fmt(r.forestHigh, 2)}</td><td>${fmt(r.shadedFar, 0)} %</td><td>${r.cutMaxPx}</td><td>${fmt(r.cutMaxPct, 2)}</td></tr>`; })).join("");
+});
+
+const zoom = document.getElementById("zoom");
+document.querySelectorAll("figure img, img.wide").forEach((i) => i.addEventListener("click", () => { zoom.firstElementChild.src = i.src; zoom.style.display = "block"; }));
+zoom.addEventListener("click", () => { zoom.style.display = "none"; });
+</script>
+</body>
+</html>
