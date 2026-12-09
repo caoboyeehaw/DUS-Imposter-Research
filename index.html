@@ -56,6 +56,10 @@ with a Measure button that times each method on the GPU and compares its look. T
     <span>1,950 props of 12 kinds: near / far models, impostors, the cast rule.</span><em>town/?layers=props</em></a>
   <a class="card" data-need="jltv" href="/town/?layers=units&pose=low"><b>Vehicles (JLTV)</b>
     <span>40 JLTVs: LOD0 / LOD1 / LOD2 by the game's 20 px rule, or an impostor.</span><em>town/?layers=units</em></a>
+  <a class="card" data-need="infantry" href="/infantry/?pose=squad"><b>Infantry and weapons</b>
+    <span>600 soldiers with rifles, AT4s, RPG-7s, Javelins and M240s: the game's levels, weapon impostors, whole-kit impostors, the look sweep.</span><em>infantry/</em></a>
+  <a class="card" href="/town/?layers=buildings&pose=edge&building=mapedge&shadow=near%2Bbake"><b>Map edge</b>
+    <span>Buildings keep their geometry inside the map; past its edge they are lit boxes only.</span><em>town/?building=mapedge</em></a>
   <a class="card" href="/town/?layers=buildings,trees&pose=rts&shadow=near%2Bbake"><b>Shadows</b>
     <span>Cascades against the live 150 m map + the baked shadow past it (switch in the page).</span><em>town/?layers=buildings,trees&amp;shadow=near+bake</em></a>
   <a class="card" href="/findings.html"><b>Findings</b>
@@ -71,7 +75,7 @@ with a Measure button that times each method on the GPU and compares its look. T
 </main>
 <script>
 /* the props and the JLTV are the game's own models, kept out of the repository (local/): mark their worlds when absent */
-for (const [need, url] of [["props", "/local/props/car.glb"], ["jltv", "/local/jltv/LOD0.glb"]])
+for (const [need, url] of [["props", "/local/props/car.glb"], ["jltv", "/local/jltv/LOD0.glb"], ["infantry", "/local/infantry/LOD0.glb"]])
     fetch(url, { method: "HEAD" }).then((r) => r.ok, () => false).then((ok) => { if (ok) return;
         for (const a of document.querySelectorAll(`[data-need="${need}"]`)) { a.classList.add("off"); a.querySelector("span").insertAdjacentHTML("beforeend", ' <span class="need">Needs the game\'s models in local/ (not in this repository).</span>'); } });
 </script>

@@ -1,0 +1,26 @@
+{
+ "when": "2026-12-09T05:25:17.185Z",
+ "soldiers": 600,
+ "cost": {
+  "close|game": 3.539,
+  "close|lod0": 6.927,
+  "close|wimp": 2.694,
+  "close|kit": 1.933,
+  "close|kitsnap": 1.789,
+  "squad|game": 3.65,
+  "squad|lod0": 7.674,
+  "squad|wimp": 2.602,
+  "squad|kit": 1.71,
+  "squad|kitsnap": 1.586,
+  "rts|game": 3.906,
+  "rts|lod0": 7.392,
+  "rts|wimp": 2.366,
+  "rts|kit": 1.632,
+  "rts|kitsnap": 1.481,
+  "far|game": 2.431,
+  "far|lod0": 6.468,
+  "far|wimp": 1.429,
+  "far|kit": 0.773,
+  "far|kitsnap": 0.839
+ }
+}

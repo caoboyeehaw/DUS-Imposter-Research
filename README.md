@@ -199,6 +199,38 @@ hardware compare, which filters 2 x 2), crossfaded over 120-150 m.
 The buildings are drawn with their vertex colours only. The game's facade shader (windows, materials) is not ported,
 so costs carry over and exact look numbers will move.
 
+### Building impostor light, and impostors only past the map's edge (9 Dec)
+
+**Why the baked boxes looked darker than the houses.** A box face sits on the building's outer box, not on its walls
+and roof. Light and shadow were worked out on that plane: a side face showing a pitched roof took the roof's own
+shadow, and the faces' normal attribute was empty, so shadow lookups had no normal offset. Measured as mean luminance
+over the buildings against L1 (no ground, no sky), the box came out at 76-84 % of L1's brightness.
+
+The fix uses the revamp maps' fixed sun. Each face is photographed once **fully lit** with the town's sky, sun and
+baked shadow, into a half-float atlas, and the box draws that picture unlit. Its light is the model's by
+construction, and an unlit material is cheaper too. `?boxlight=relit` keeps the old live-lit box (it now also takes
+its shadow at the real surface, from a depth channel baked with the normals).
+
+| Mean luminance vs L1 | Low (30 m up) | RTS | Far |
+|---|---|---|---|
+| Box lit live (before) | 84 % | 76 % | 78 % |
+| **Box lit once** | **91 %** | **90 %** | **91 %** |
+
+The per-pixel error (gamma space) falls from 0.058-0.062 to 0.038-0.042. The rest is shape, not light: the box shows
+the roof's side on its upper walls.
+
+**Impostors past the map's edge only** (building method `mapedge`, `?map=<m>`, default a 500 m square). Inside the
+map every building keeps the game's geometry chain (L1, L2, plain box). Outside it is drawn only as its lit box,
+which casts no live shadow; its shadow is the bake's, which still holds every building's L1. A red line marks the
+edge, and the `edge` pose stands inside it looking out.
+
+| GPU ms (8 samples, medians; the machine was busy, so spreads are wide) | Edge, looking out | RTS, the middle |
+|---|---|---|
+| Game chain everywhere | 2.10 (1.83-4.54) | 3.78 (2.93-7.07) |
+| **Geometry inside, lit boxes outside** | **1.61** (1.28-2.13) | 3.90 (3.52-5.33) |
+
+Looking out over the edge it saves about a quarter. Looking at the middle there is nothing to save.
+
 ### Props and the JLTV
 
 The game's own world props and a vehicle, placed at random spots clear of the buildings with random turns: 1,950 props
@@ -245,6 +277,48 @@ Distances below are for this camera (42 degree view, 1,111 px tall): 0.035 m a p
 The props' own cast limit (260 m in the game) sits past the 150 m live band, so on the revamp maps it can be dropped to
 150 m with no visible change: past the band their shadow comes from the bake.
 
+## Infantry and what it carries (`/infantry/`)
+
+The game's soldier (inf_desert_marine: 15 rigid pieces, LOD0 6,899 / LOD1 3,300 / LOD2 1,094 triangles) with a
+rifle (M4: 944 / 392 / 100), a launcher (AT4 1,395, RPG-7 1,436, Javelin 1,847) or a machine gun (M240, 1,799). The
+game switches the body at 70 m and 260 m (`INF_RIG.lodM`); the rifle follows the body, and the launchers and gun have
+one level. These models are **not in this repository**: they load from `local/infantry` and their source is not
+recorded, so no pictures of them are published here either.
+
+**Look** (the tree method: one soldier, 8 sides at eye height and 8 at 35 degrees, 1080p pixel density, block SSIM
+against LOD0 body + LOD0 weapon; mean of the five kits):
+
+| Distance (soldier px tall) | LOD1 body + weapon | LOD2 body + weapon | **LOD0 body + weapon impostor** | Kit impostor, 3 views | Kit impostor, nearest view |
+|---|---|---|---|---|---|
+| 5 m (469) | 91.0 | 86.9 | **98.9** | 89.4 | 64.1 |
+| 15 m (163) | 91.6 | 87.9 | **99.2** | 88.7 | 71.2 |
+| 40 m (61) | 88.2 | 84.4 | **98.5** | 84.0 | 70.6 |
+| 80 m (30) | 85.3 | 83.3 | **97.7** | 77.7 | 69.4 |
+| 120 m (20) | 83.5 | 82.9 | **97.7** | 71.3 | 66.2 |
+| 180 m (13) | 79.3 | 77.9 | **97.5** | 67.2 | 64.7 |
+
+(Past 260 m a soldier is under 9 px and block SSIM stops meaning much; every candidate falls together.)
+
+**Cost**: 600 soldiers (120 of each kit) over a 500 m square, 1920 x 1080 at 4x MSAA, sun shadows within 350 m,
+5 interleaved rounds after a 60-frame warm-up, medians.
+
+| GPU ms | Close | Squad (12 m up) | RTS | Far |
+|---|---|---|---|---|
+| LOD0 everything | 6.93 | 7.67 | 7.39 | 6.47 |
+| The game (body 70 / 260 m, weapon meshes) | 3.54 | 3.65 | 3.91 | 2.43 |
+| **The game's body levels, every weapon an impostor past 15 m** | **2.69** | **2.60** | **2.37** | **1.43** |
+| LOD0 < 70 m, whole-kit impostor beyond | 1.93 | 1.71 | 1.63 | 0.77 |
+| The same, nearest view only | 1.79 | 1.59 | 1.48 | 0.84 |
+
+- **Weapons as impostors**: an 8 x 8, 64 px impostor of the weapon alone (a 512 px atlas) scores 97.5-99 % at every distance
+  and cuts the crowd's GPU time by 24-41 %. The weapons cost far more than their size suggests: 1,400-1,850
+  triangles and up to six materials each, against a body LOD2 of 1,094.
+- **Whole-soldier impostors** are cheaper still (about half the game's cost), but they lose to the game's own LOD2
+  mesh on look from 40 m out (84.0 against 84.4 at 40 m, 71 against 83 at 120 m). They only belong where a soldier is a
+  few pixels tall, past 260 m.
+- A turned instance's impostor card now turns its centre with it (`app.js`), so a weapon held off the body's axis
+  stays in the hands.
+
 ## Run it
 
 Needs Node 18+ and a browser with WebGPU (Chrome or Edge).
@@ -262,6 +336,7 @@ npm start            # http://127.0.0.1:8875/
 | `/lod-chain/similarity.html` | The distance sweep (table 1) and the per-kind cost (table 2), saved to `results/` |
 | `/foliage/` | Grass and shrubs: the game's method against impostor options (pick with the drop-downs; **Measure** times and scores them all) |
 | `/town/` | 1,000 game buildings: building levels and baked boxes, cascaded against near + baked shadows (drop-downs; **Measure**). `?layers=` picks what the world holds: `buildings`, `props`, `units`, `trees`, `shrubs`, `grass` (comma list) or `all`; `?pose=`, `?building=`, `?shadow=`, `?prop=`, `?unit=` set the starting view and methods |
+| `/infantry/` | 600 soldiers with rifles, launchers and machine guns: the game's levels, weapon impostors, whole-kit impostors (**Similarity sweep**, **Measure cost**; needs `local/infantry`) |
 | `/findings.html` | The full write-up with charts, including the in-game numbers |
 
 `window.__ab()` on `/lod-chain/` runs the interleaved Huang / Claude timing.
@@ -288,6 +363,7 @@ redistribution.
 - `town/town.js`: the town (the game's building levels, the baked box atlas, the baked sun shadow and the near live map)
 - `index.html`: the hub; `fly.js`: the free camera every world uses
 - `foliage/cover.js`: the grass cards, shrub mesh levels and instanced impostor cards (the foliage page and the town)
+- `infantry/infantry.js`: the soldiers, their weapons, the look sweep and the crowd cost
 - `town/kinds.js`: props and vehicles (GLB and the game's `.btx` textures, near / far levels, turned impostors)
 - `assets/town-bakhmut.bin`: the 1,000 buildings (see `assets/README.md` for its licence)
 - `tree-source.js`: the procedural tree and shrub

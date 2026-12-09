@@ -40,6 +40,10 @@ const FOV = 42, W = 1920, H = 1080, PXA = 2 * Math.tan(FOV / 2 * Math.PI / 180) 
    together */
 const LAYER_ALL = ["buildings", "props", "units", "trees", "shrubs", "grass"];
 const LAYERS = new Set((Q.get("layers") === "all" ? LAYER_ALL : (Q.get("layers") || "buildings,props,units").split(",")).filter((k) => LAYER_ALL.includes(k)));
+const DEPTH_M = 64;
+/* ?map=<m>: the playable map, a square this wide round the town's middle (default 500 m); the "mapedge" building method
+   keeps the game's geometry chain inside it and draws only baked boxes outside it (the scenery past the map's edge) */
+const MAP_M = +(Q.get("map") || 500);   /* the baked box's depth channel: 0 - 64 m behind a face, 25 cm steps */
 const MPP = [0.35, 0.6, 2.0, 5.0], DENS = +(Q.get("dens") || 4), ATLAS = 4096, NEAR_SHADOW = +(Q.get("near") || 150);
 const SUN = (() => { const a = 60 * Math.PI / 180, e = 45 * Math.PI / 180; return new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)); })();
 const lin = (c) => { const s = c / 255; return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; };
@@ -151,7 +155,10 @@ async function main() {
         rt.texture.minFilter = THREE.LinearMipmapLinearFilter; rt.texture.magFilter = THREE.LinearFilter; rt.texture.colorSpace = THREE.NoColorSpace; return rt; };
     const rtA = mkRT(), rtN = mkRT();
     const mA = new THREE.MeshBasicNodeMaterial({ vertexColors: true }); mA.toneMapped = false;
-    const mN = new THREE.MeshBasicNodeMaterial(); mN.colorNode = vec4(normalize(normalWorld).mul(0.5).add(0.5), 1); mN.toneMapped = false;
+    /* normal (rgb) and, in alpha, the real surface's depth behind the face's plane / DEPTH_M: the box shades and takes its
+       shadows there, not on the plane (a face's picture of a pitched roof otherwise takes the shadow of the roof itself) */
+    const uFaceN = uniform(new THREE.Vector3()), uFaceD = uniform(0);
+    const mN = new THREE.MeshBasicNodeMaterial(); mN.colorNode = vec4(normalize(normalWorld).mul(0.5).add(0.5), uFaceD.sub(positionWorld.dot(uFaceN)).div(DEPTH_M).clamp(0, 1)); mN.toneMapped = false;
     const bakeScene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 100);
     for (const [rt, mat] of [[rtA, mA], [rtN, mN]]) {
         renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.autoClear = false;
@@ -161,6 +168,7 @@ async function main() {
                 const D = f.depth + 2; cam.left = -f.w / 2; cam.right = f.w / 2; cam.top = f.h / 2; cam.bottom = -f.h / 2; cam.near = 0.5; cam.far = D + 1.5; cam.updateProjectionMatrix();
                 cam.position.copy(f.centre).addScaledVector(f.n, 1);
                 const target = cam.position.clone().sub(f.n); cam.up.copy(f.up); cam.lookAt(target); cam.updateMatrixWorld();
+                uFaceN.value.copy(f.n); uFaceD.value = f.n.dot(f.centre);
                 const [x, y, w, h] = f.tile; rt.viewport.set(x, y, w, h); rt.scissor.set(x, y, w, h); rt.scissorTest = true;
                 renderer.setRenderTarget(rt); renderer.render(bakeScene, cam);
             }
@@ -174,21 +182,25 @@ async function main() {
     /* the box: each face a quad over its tile; v from the picture's top (three r186: a target's viewport y and a sample's v
        both count from the top) */
     const bakedGeos = faces.map((fs) => {
-        const pos = [], tuv = [], idx = [];
+        const pos = [], tuv = [], nor = [], idx = [];
         for (const f of fs) {
             const [x, y, w, h] = f.tile, k = pos.length / 3;
             for (const [s, t] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
                 const p = f.centre.clone().addScaledVector(f.r, (s - 0.5) * f.w).addScaledVector(f.up, (t - 0.5) * f.h);
-                pos.push(p.x, p.y, p.z); tuv.push((x + s * w) / ATLAS, (y + (1 - t) * h) / ATLAS);
+                pos.push(p.x, p.y, p.z); tuv.push((x + s * w) / ATLAS, (y + (1 - t) * h) / ATLAS); nor.push(f.n.x, f.n.y, f.n.z);
             }
             idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
         }
         const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(tuv, 2));
-        g.setAttribute("normal", new THREE.Float32BufferAttribute(new Array(pos.length).fill(0), 3)); g.setIndex(idx); return g.toNonIndexed();
+        /* the face's own normal: the shadow lookups' normal offset reads it (the light reads the baked one) */
+        g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); return g.toNonIndexed();
     });
     const bakedMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.9, metalness: 0, side: THREE.DoubleSide, alphaTest: 0.5 });
-    { const a = texture(rtA.texture, uv()), n = texture(rtN.texture, uv()).xyz.mul(2).sub(1);
-      bakedMat.colorNode = a.rgb.div(max(a.a, 0.001)); bakedMat.opacityNode = a.a.mul(1.6); bakedMat.normalNode = transformNormalToView(normalize(n)).normalize(); }
+    const bakedN = texture(rtN.texture, uv()), bakedNrm = normalize(bakedN.xyz.mul(2).sub(1)), bakedAt = positionWorld.sub(normalWorld.mul(bakedN.w.mul(DEPTH_M)));
+    { const a = texture(rtA.texture, uv());
+      bakedMat.colorNode = a.rgb.div(max(a.a, 0.001)); bakedMat.opacityNode = a.a.mul(1.6); bakedMat.normalNode = transformNormalToView(bakedNrm).normalize();
+      /* the live shadow at the real surface; ?flat=1 the old way (on the face's plane) */
+      if (Q.get("flat") !== "1") bakedMat.receivedShadowPositionNode = bakedAt; }
     const BAKED = batch(bakedGeos, bakedMat);
 
     /* ---- the ground ---- */
@@ -261,8 +273,8 @@ async function main() {
     const uLight = uniform(new THREE.Matrix4().multiplyMatrices(scam.projectionMatrix, scam.matrixWorldInverse));
     log(`baked shadow: 8192 px over ${(2 * SR).toFixed(0)} m (${(2 * SR / 8192 * 100).toFixed(1)} cm a texel)`);
     /* the baked factor: 3 x 3 depth compares around the point moved 0.3 m along its normal */
-    const bakedSun = Fn(() => {
-        const p = uLight.mul(vec4(positionWorld.add(normalWorld.mul(0.3)), 1)), suv = vec2(p.x.mul(0.5).add(0.5), float(0.5).sub(p.y.mul(0.5))), z = p.z.sub(0.0004);
+    const bakedSun = Fn(([at, nrm]) => {
+        const p = uLight.mul(vec4(at.add(nrm.mul(0.3)), 1)), suv = vec2(p.x.mul(0.5).add(0.5), float(0.5).sub(p.y.mul(0.5))), z = p.z.sub(0.0004);
         const inside = step(0, suv.x).mul(step(suv.x, 1)).mul(step(0, suv.y)).mul(step(suv.y, 1));
         if (TAPS !== 9) return mix(float(1), texture(depthTex, suv).compare(z), inside);
         const t = float(1 / 8192), s = float(0).toVar();
@@ -275,12 +287,50 @@ async function main() {
     const received = Fn(([live]) => {
         const d = distance(positionWorld, cameraPosition), w = mix(smoothstep(uNear.mul(0.8), uNear, d), float(1), step(1.5, uMode)).mul(step(0.5, uMode)).toVar();
         const r = float(live).toVar();
-        If(w.greaterThan(0.001), () => { r.assign(mix(live, bakedSun(), w)); });
+        If(w.greaterThan(0.001), () => { r.assign(mix(live, bakedSun(positionWorld, normalWorld), w)); });
+        return r;
+    });
+    /* the baked box's: the same, the bake read at the real surface with the baked normal */
+    const receivedBox = Fn(([live]) => {
+        const d = distance(positionWorld, cameraPosition), w = mix(smoothstep(uNear.mul(0.8), uNear, d), float(1), step(1.5, uMode)).mul(step(0.5, uMode)).toVar();
+        const r = float(live).toVar();
+        If(w.greaterThan(0.001), () => { r.assign(mix(live, Q.get("flat") === "1" ? bakedSun(positionWorld, normalWorld) : bakedSun(bakedAt, bakedNrm), w)); });
         return r;
     });
     const kindMats = [...new Set(kinds.flatMap((k) => [k.near, k.mid, k.far, k.three, k.snap].filter(Boolean).flatMap((l) => l.meshes.map((m) => m.material))))];
     const coverMats = coverDraws.flatMap((x) => (x.mesh.isGroup ? x.mesh.children : [x.mesh]).map((m) => m.material));
-    for (const m of [L1.bm.material, L2.bm.material, BOX.bm.material, bakedMat, ground.material, ...kindMats, ...coverMats]) m.receivedShadowNode = received;
+    for (const m of [L1.bm.material, L2.bm.material, BOX.bm.material, ground.material, ...kindMats, ...coverMats]) m.receivedShadowNode = received;
+    bakedMat.receivedShadowNode = receivedBox;
+
+    /* ---- the lit picture (default; ?boxlight=relit keeps the box lit live by its baked normals): the revamp maps' sun is
+       fixed, so every face is photographed once fully lit - the town's sky and sun, the baked shadow - into a half-float
+       atlas, and the box draws that picture unlit: its light is the model's by construction ---- */
+    if (Q.get("boxlight") !== "relit") {
+        const t1 = performance.now(), rtL = new THREE.RenderTarget(ATLAS, ATLAS, { type: THREE.HalfFloatType, depthBuffer: true, generateMipmaps: false });
+        rtL.texture.minFilter = THREE.LinearMipmapLinearFilter; rtL.texture.magFilter = THREE.LinearFilter; rtL.texture.colorSpace = THREE.NoColorSpace;
+        const litS = new THREE.Scene(), ls = new THREE.DirectionalLight(0xffffff, 2.6);
+        litS.add(new THREE.HemisphereLight(0xbcd4ff, 0x4a5a3a, 1.1)); ls.position.copy(SUN).multiplyScalar(1500); ls.target.position.set(0, 0, 0); litS.add(ls, ls.target);
+        ls.castShadow = true; ls.shadow.mapSize.set(16, 16);   /* only so the received-shadow hook runs: it reads the bake */
+        const litMat = meshMat(); litMat.receivedShadowNode = Fn(() => bakedSun(positionWorld, normalWorld));
+        renderer.setRenderTarget(rtL); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.autoClear = false;
+        for (let i = 0; i < B.length; i++) {
+            const mesh = new THREE.Mesh(g1[i], litMat); mesh.frustumCulled = false; mesh.receiveShadow = true; litS.add(mesh);
+            for (const f of faces[i]) {
+                const D = f.depth + 2; cam.left = -f.w / 2; cam.right = f.w / 2; cam.top = f.h / 2; cam.bottom = -f.h / 2; cam.near = 0.5; cam.far = D + 1.5; cam.updateProjectionMatrix();
+                cam.position.copy(f.centre).addScaledVector(f.n, 1); cam.up.copy(f.up); cam.lookAt(cam.position.clone().sub(f.n)); cam.updateMatrixWorld();
+                const [x, y, w, h] = f.tile; rtL.viewport.set(x, y, w, h); rtL.scissor.set(x, y, w, h); rtL.scissorTest = true;
+                renderer.setRenderTarget(rtL); renderer.render(litS, cam);
+            }
+            litS.remove(mesh);
+        }
+        rtL.scissorTest = false; rtL.viewport.set(0, 0, ATLAS, ATLAS); rtL.scissor.set(0, 0, ATLAS, ATLAS);
+        rtL.texture.generateMipmaps = true; renderer.setRenderTarget(rtL); renderer.render(new THREE.Scene(), cam);
+        renderer.setRenderTarget(null); renderer.autoClear = true; renderer.setClearColor(0x000000, 1);
+        const litBox = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, alphaTest: 0.5 }), L = texture(rtL.texture, uv()), A = texture(rtA.texture, uv());
+        litBox.colorNode = L.rgb.div(max(L.a, 0.001)); litBox.opacityNode = A.a.mul(1.6);
+        BAKED.bm.material = litBox;
+        log(`baked box lit once (fixed sun, baked shadow) in ${((performance.now() - t1) / 1000).toFixed(1)} s, +${(ATLAS * ATLAS * 8 * 4 / 3 / 1e6).toFixed(0)} MB`);
+    }
 
     /* ---- the camera, the methods, the selection ---- */
     const camera = new THREE.PerspectiveCamera(FOV, innerWidth / innerHeight, 0.5, 8000);
@@ -301,7 +351,7 @@ async function main() {
         for (const m of casters()) m.castShadow = cast;
         uMode.value = Math.max(0, mode);
     }
-    const METHODS = { building: ["L1", "game", "bakedbox", "bakedbox2", "boxnear", "allbaked"], shadow: ["csm", "near+bake", "bake", "none"],
+    const METHODS = { building: ["L1", "game", "bakedbox", "bakedbox2", "boxnear", "allbaked", "mapedge"], shadow: ["csm", "near+bake", "bake", "none"],
         prop: ["full", "game", "imp", "impsnap", "none"], unit: ["lod0", "game", "chain", "imp", "none"] };
     const state = { building: "game", shadow: "csm", prop: "game", unit: "game" }, stats = {};
     for (const k of Object.keys(state)) if (METHODS[k].includes(Q.get(k))) state[k] = Q.get(k);
@@ -356,21 +406,27 @@ async function main() {
     }
     function apply(cam) {
         cam.updateMatrixWorld(); frustum.setFromProjectionMatrix(m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-        const s1 = [], s2 = [], sb = [], sk = [], m = state.building, cut = m === "boxnear" ? 0.15 : m === "allbaked" ? 0 : MPP[0];
+        const s1 = [], s2 = [], sb = [], sk = [], m = state.building, cut = m === "boxnear" ? 0.15 : m === "allbaked" ? 0 : MPP[0], half = MAP_M / 2;
         for (let i = 0; i < (LAYERS.has("buildings") ? B.length : 0); i++) {
             const b = B[i], f = frames[i], r = 0.5 * Math.hypot(f.u1 - f.u0, f.v1 - f.v0, f.y1);
             sph.center.set(b.cx, f.y1 / 2, b.cz); sph.radius = r; if (!frustum.intersectsSphere(sph)) continue;
             const mpp = Math.max(1, cam.position.distanceTo(sph.center) - r) * PXA;
             if (m === "L1") { s1[i] = 1; continue; }
+            if (m === "mapedge" && (Math.abs(b.cx - ctr.x) > half || Math.abs(b.cz - ctr.z) > half)) { if (mpp < MPP[3] || f.y1 >= 12) sk[i] = 1; continue; }
             if (mpp < cut) s1[i] = 1;
-            else if ((m === "game" || m === "bakedbox2") && mpp < MPP[1] && g2[i]) s2[i] = 1;
-            else if (mpp < MPP[2] || (mpp < MPP[3] && (f.y1 >= 12 || (f.u1 - f.u0) * (f.v1 - f.v0) >= 250))) (m === "game" ? sb : sk)[i] = 1;
+            else if ((m === "game" || m === "bakedbox2" || m === "mapedge") && mpp < MPP[1] && g2[i]) s2[i] = 1;
+            else if (mpp < MPP[2] || (mpp < MPP[3] && (f.y1 >= 12 || (f.u1 - f.u0) * (f.v1 - f.v0) >= 250))) (m === "game" || m === "mapedge" ? sb : sk)[i] = 1;
         }
         follow(cam); stats.props = 0; applyKinds(cam); applyCover(cam);
         stats.L1 = L1.set(s1); stats.L2 = L2.set(s2); stats.box = BOX.set(sb); stats.baked = BAKED.set(sk);
         useShadow(state.shadow);
+        /* past the map's edge the boxes cast nothing live: their shadow is the bake's (every building's L1) */
+        if (m === "mapedge") BAKED.bm.castShadow = false; else if (SHADOWS[state.shadow][1]) BAKED.bm.castShadow = true;
+        edgeLine.visible = m === "mapedge";
     }
-    const POSES = { ground: [[ctr.x, 1.7, ctr.z + RAD * 0.95], 0, 0], low: [[ctr.x, 30, ctr.z + RAD * 1.15], 0, -0.12], rts: [[ctr.x, 160, ctr.z + RAD * 1.1], 0, -0.4], far: [[ctr.x, 80, ctr.z + RAD * 2.4], 0, -0.07] };
+    const edgeLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]].map(([a, b]) => new THREE.Vector3(ctr.x + a * MAP_M / 2, 0.4, ctr.z + b * MAP_M / 2))),
+        new THREE.LineBasicNodeMaterial({ color: 0xff3030 })); edgeLine.visible = false; scene.add(edgeLine);
+    const POSES = { edge: [[ctr.x, 25, ctr.z + MAP_M / 2 - 30], Math.PI, -0.08], ground: [[ctr.x, 1.7, ctr.z + RAD * 0.95], 0, 0], low: [[ctr.x, 30, ctr.z + RAD * 1.15], 0, -0.12], rts: [[ctr.x, 160, ctr.z + RAD * 1.1], 0, -0.4], far: [[ctr.x, 80, ctr.z + RAD * 2.4], 0, -0.07] };
     const fly = flyCamera(camera, renderer.domElement, { speed: 25 });
     const pose = (k) => { const [p, y, pt] = POSES[k]; fly.to(p, y, pt); };
     for (const [id, list] of [["building", METHODS.building], ["shadow", METHODS.shadow], ["prop", METHODS.prop], ["unit", METHODS.unit], ["pose", Object.keys(POSES)]]) {

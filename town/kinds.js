@@ -44,7 +44,7 @@ export async function loadModel(url, map = null) {
 const tris = (parts) => parts.reduce((s, p) => s + (p.g.index ? p.g.index.count : p.g.attributes.position.count) / 3, 0);
 
 /* a level: per part one casting and one non-casting InstancedMesh */
-function levelDraw(scene, parts, cap) {
+export function levelDraw(scene, parts, cap) {
     const dummy = new THREE.Object3D(), mk = (cast) => parts.map((p) => { const m = new THREE.InstancedMesh(p.g, p.mat, cap); m.count = 0; m.frustumCulled = false; m.castShadow = cast; m.receiveShadow = true; m.visible = false; scene.add(m); return m; });
     const sets = [mk(true), mk(false)];
     const fill = (ms, list) => { for (const m of ms) { list.forEach((p, i) => { dummy.position.set(p.x, 0, p.z); dummy.rotation.set(0, p.yaw, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); });
@@ -52,7 +52,7 @@ function levelDraw(scene, parts, cap) {
     return { meshes: sets.flat(), set(cast, noCast) { fill(sets[0], cast); fill(sets[1], noCast); return cast.length + noCast.length; } };
 }
 /* an impostor level: instanced cards (offset xyz + scale, turn), casting and non-casting */
-function impostorDraw(scene, I, mode, cap) {
+export function impostorDraw(scene, I, mode, cap) {
     const mk = (cast) => {
         const q = new THREE.PlaneGeometry(2, 2), g = new THREE.InstancedBufferGeometry(); g.index = q.index;
         g.setAttribute("position", q.attributes.position); g.setAttribute("uv", q.attributes.uv);

@@ -175,7 +175,7 @@ function impostorMaterial(I, mode, ao, shape = "quad", inst = null, yaw = null) 
     const yc = yaw ? cos(yaw) : null, ys = yaw ? sin(yaw) : null;
     const toL = (d) => (yaw ? vec3(d.x.mul(yc).sub(d.z.mul(ys)), d.y, d.x.mul(ys).add(d.z.mul(yc))) : d);
     const toW = (d) => (yaw ? vec3(d.x.mul(yc).add(d.z.mul(ys)), d.y, d.x.mul(ys).negate().add(d.z.mul(yc))) : d);
-    const N = I.N, uC = inst ? inst.xyz.add(vec3(I.centre.x, I.centre.y, I.centre.z).mul(inst.w)) : uniform(I.centre), uRad = inst ? inst.w.mul(I.R) : uniform(I.R);
+    const N = I.N, uC = inst ? inst.xyz.add(toW(vec3(I.centre.x, I.centre.y, I.centre.z)).mul(inst.w)) : uniform(I.centre), uRad = inst ? inst.w.mul(I.R) : uniform(I.R);
     const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.9, metalness: 0, alphaTest: 0.5 });
     const rightOf = (v) => { const r = cross(vec3(0, 1, 0), v); return select(dot(r, r).greaterThan(1e-8), normalize(r), vec3(1, 0, 0)); };
     const camW = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)).xyz, camObj = yaw ? uC.add(toL(camW.sub(uC))) : camW;
