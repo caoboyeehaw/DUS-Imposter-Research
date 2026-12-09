@@ -26,6 +26,7 @@ import * as THREE from "three";
 import { Fn, texture, vec2, vec3, vec4, float, uniform, uv, normalize, transformNormalToView, positionWorld, normalWorld,
     cameraPosition, distance, smoothstep, mix, step, max, If } from "three/tsl";
 import { CSMShadowNode } from "three/addons/csm/CSMShadowNode.js";
+import { makeKind } from "./kinds.js";
 
 const $ = (id) => document.getElementById(id), logEl = $("log");
 const log = (s) => { logEl.textContent += s + "\n"; logEl.scrollTop = 1e9; console.log(s); };
@@ -186,8 +187,27 @@ async function main() {
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000), new THREE.MeshStandardNodeMaterial({ color: new THREE.Color().setRGB(0.09, 0.11, 0.06), roughness: 1 }));
     ground.rotation.x = -Math.PI / 2; ground.position.copy(ctr); ground.receiveShadow = true; scene.add(ground);
 
-    /* ---- the baked sun shadow: every building's L1 drawn once into an 8192 px depth map along the sun ---- */
-    const bakeS = new THREE.Scene(), allPos = town.lods[0].pos, gAll = new THREE.BufferGeometry(); gAll.setAttribute("position", new THREE.BufferAttribute(allPos, 3));
+    /* ---- props and vehicles (local/, optional): placed at random clear of every building (1.5 m), random turns ---- */
+    const rnd = (() => { let a = 7; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();
+    const clear = (x, z, m) => { for (let i = 0; i < B.length; i++) { const b = B[i], f = frames[i], dx = x - b.cx, dz = z - b.cz; if (dx * dx + dz * dz > 3600) continue;
+        const su = dx * f.u[0] + dz * f.u[1], sv = dx * f.v[0] + dz * f.v[1]; if (su > f.u0 - m && su < f.u1 + m && sv > f.v0 - m && sv < f.v1 + m) return false; } return true; };
+    const place = (n, m) => { const out = []; for (let k = 0; out.length < n && k < n * 20; k++) { const x = box3.min.x + rnd() * (box3.max.x - box3.min.x), z = box3.min.z + rnd() * (box3.max.z - box3.min.z);
+        if (clear(x, z, m)) out.push({ x, z, yaw: rnd() * Math.PI * 2 }); } return out; };
+    const PROPS = { car: 160, sedan: 160, suv: 120, pickup: 120, van: 80, truck: 60, bus: 20, bus_stop: 40, street_light: 500, fence_mesh: 600, power_pylon: 30, iso20: 60 };
+    const BIG = new Set(["truck", "bus", "power_pylon", "iso20"]), kinds = [];
+    for (const [key, n] of Object.entries(PROPS)) {
+        const k = await makeKind(renderer, scene, { key, near: `../local/props/${key}.glb`, far: `../local/props/${key}_far.glb`, map: `../local/props/${key}.btx` }, n, log);
+        if (k) kinds.push(Object.assign(k, { list: place(n, 1.5 + k.sphere.radius * 0.3), limit: BIG.has(key) ? MPP[1] : MPP[0], unit: false }));
+    }
+    /* the JLTV (units: dynamic, so never baked): 40 at clear spots (4 m from any building) */
+    { const k = await makeKind(renderer, scene, { key: "jltv", near: "../local/jltv/LOD0.glb", mid: "../local/jltv/LOD1.glb", far: "../local/jltv/LOD2.glb" }, 40, log);
+      if (k) kinds.push(Object.assign(k, { list: place(40, 4), limit: 5, unit: true })); }
+    log(kinds.length ? `${kinds.length} kinds, ${kinds.reduce((s, k) => s + k.list.length, 0)} placed` : "no local/ models: the town has no props or vehicles");
+
+    /* ---- the baked sun shadow: every building's L1 and every prop (not the units) drawn once into an 8192 px depth map along the sun ---- */
+    const bakeS = new THREE.Scene(), gAll = new THREE.BufferGeometry();
+    { const parts = [town.lods[0].pos, ...kinds.filter((k) => !k.unit).flatMap((k) => k.world(k.list))], n = parts.reduce((s, a) => s + a.length, 0), all = new Float32Array(n); let o = 0;
+      for (const a of parts) { all.set(a, o); o += a.length; } gAll.setAttribute("position", new THREE.BufferAttribute(all, 3)); }
     const dm = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }); const shell = new THREE.Mesh(gAll, dm); shell.frustumCulled = false; bakeS.add(shell);
     const SR = RAD * 1.15 + 40, scam = new THREE.OrthographicCamera(-SR, SR, SR, -SR, 1, 3000);
     scam.position.copy(ctr).addScaledVector(SUN, 1200); scam.up.set(0, 1, 0); scam.lookAt(ctr); scam.updateMatrixWorld();
@@ -217,7 +237,8 @@ async function main() {
         If(w.greaterThan(0.001), () => { r.assign(mix(live, bakedSun(), w)); });
         return r;
     });
-    for (const m of [L1.bm.material, L2.bm.material, BOX.bm.material, bakedMat, ground.material]) m.receivedShadowNode = received;
+    const kindMats = [...new Set(kinds.flatMap((k) => [k.near, k.mid, k.far, k.three, k.snap].filter(Boolean).flatMap((l) => l.meshes.map((m) => m.material))))];
+    for (const m of [L1.bm.material, L2.bm.material, BOX.bm.material, bakedMat, ground.material, ...kindMats]) m.receivedShadowNode = received;
 
     /* ---- the camera, the methods, the selection ---- */
     const camera = new THREE.PerspectiveCamera(FOV, innerWidth / innerHeight, 0.5, 8000);
@@ -230,7 +251,7 @@ async function main() {
     const follow = (cam) => { sunNear.target.position.set(cam.position.x, 0, cam.position.z); sunNear.position.copy(sunNear.target.position).addScaledVector(SUN, 1200); sunNear.target.updateMatrixWorld(); sunNear.updateMatrixWorld(); };
     /* per method: which sun, whether the buildings cast into its map, the crossfade mode */
     const SHADOWS = { csm: [sunCsm, true, 0], "near+bake": [sunNear, true, 1], bake: [sunNear, false, 2], none: [sunNear, false, -1] };
-    const casters = () => [L1, L2, BOX, BAKED].map((x) => x.bm);
+    const casters = () => [...[L1, L2, BOX, BAKED].map((x) => x.bm), ...kinds.filter((k) => !k.unit).flatMap((k) => [k.near, k.mid, k.far, k.three, k.snap].filter(Boolean).flatMap((l) => l.meshes.filter((m, i) => i < l.meshes.length / 2)))];
     let shadowNow = null;
     function useShadow(k) {
         if (shadowNow === k) return; shadowNow = k; const [light, cast, mode] = SHADOWS[k];
@@ -238,8 +259,31 @@ async function main() {
         for (const m of casters()) m.castShadow = cast;
         uMode.value = Math.max(0, mode);
     }
-    const METHODS = { building: ["L1", "game", "bakedbox", "bakedbox2", "boxnear", "allbaked"], shadow: ["csm", "near+bake", "bake", "none"] };
-    const state = { building: "game", shadow: "csm" }, stats = {};
+    const METHODS = { building: ["L1", "game", "bakedbox", "bakedbox2", "boxnear", "allbaked"], shadow: ["csm", "near+bake", "bake", "none"],
+        prop: ["full", "game", "imp", "impsnap", "none"], unit: ["lod0", "game", "chain", "imp", "none"] };
+    const state = { building: "game", shadow: "csm", prop: "game", unit: "game" }, stats = {};
+    /* a kind's level per instance. props (the game): near model < 0.035 m a pixel, far model to 0.35 (big kinds 0.6), casting
+       < 0.18; imp: impostor 3 views + depth < 0.1, nearest view beyond; impsnap: nearest view past the near model.
+       units (UnitLevelOfDetail.ts ULOD): the near model while the bounding radius is >= 20 px, the far model (LOD2) below,
+       never hidden; chain: LOD0 >= 60 px, LOD1 >= 20 px, LOD2 below; imp: the nearest-view impostor below 20 px */
+    function applyKinds(cam) {
+        for (const k of kinds) {
+            const m = k.unit ? state.unit : state.prop, L = { near: [[], []], mid: [[], []], far: [[], []], three: [[], []], snap: [[], []] };
+            if (m !== "none") for (const p of k.list) {
+                sph.center.set(p.x, k.h / 2, p.z); sph.radius = k.sphere.radius; if (!frustum.intersectsSphere(sph)) continue;
+                const mpp = Math.max(1, cam.position.distanceTo(sph.center) - sph.radius) * PXA;
+                if (mpp > k.limit) continue;
+                const cast = k.unit || m === "full" || mpp < 0.18 ? 0 : 1;
+                let lv;
+                const px = sph.radius / mpp;
+                if (k.unit) lv = m === "lod0" || px >= (m === "chain" ? 60 : 20) ? "near" : m === "chain" && px >= 20 && k.mid ? "mid" : m === "imp" ? "snap" : k.far ? "far" : "near";
+                else lv = m === "full" || mpp < 0.035 ? "near" : m === "game" ? (k.far ? "far" : "near") : m === "imp" && mpp < 0.1 ? "three" : "snap";
+                L[lv][cast].push(p);
+            }
+            let n = 0; for (const lv of ["near", "mid", "far", "three", "snap"]) if (k[lv]) n += k[lv].set(L[lv][0], L[lv][1]);
+            stats[k.unit ? "units" : "props"] = (k.unit ? 0 : stats.props || 0) + n;
+        }
+    }
     const frustum = new THREE.Frustum(), m4 = new THREE.Matrix4(), sph = new THREE.Sphere();
     function apply(cam) {
         cam.updateMatrixWorld(); frustum.setFromProjectionMatrix(m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
@@ -253,18 +297,18 @@ async function main() {
             else if ((m === "game" || m === "bakedbox2") && mpp < MPP[1] && g2[i]) s2[i] = 1;
             else if (mpp < MPP[2] || (mpp < MPP[3] && (f.y1 >= 12 || (f.u1 - f.u0) * (f.v1 - f.v0) >= 250))) (m === "game" ? sb : sk)[i] = 1;
         }
-        follow(cam);
+        follow(cam); stats.props = 0; applyKinds(cam);
         stats.L1 = L1.set(s1); stats.L2 = L2.set(s2); stats.box = BOX.set(sb); stats.baked = BAKED.set(sk);
         useShadow(state.shadow);
     }
     const POSES = { ground: [[ctr.x, 1.7, ctr.z + RAD * 0.95], 0, 0], low: [[ctr.x, 30, ctr.z + RAD * 1.15], 0, -0.12], rts: [[ctr.x, 160, ctr.z + RAD * 1.1], 0, -0.4], far: [[ctr.x, 80, ctr.z + RAD * 2.4], 0, -0.07] };
     let yaw = 0, pitch = 0;
     const pose = (k) => { const [p, y, pt] = POSES[k]; camera.position.set(...p); yaw = y; pitch = pt; };
-    for (const [id, list] of [["building", METHODS.building], ["shadow", METHODS.shadow], ["pose", Object.keys(POSES)]]) {
+    for (const [id, list] of [["building", METHODS.building], ["shadow", METHODS.shadow], ["prop", METHODS.prop], ["unit", METHODS.unit], ["pose", Object.keys(POSES)]]) {
         $(id).innerHTML = list.map((k) => `<option value="${k}">${id}: ${k}</option>`).join("");
         $(id).onchange = () => { if (id === "pose") pose($(id).value); else state[id] = $(id).value; $(id).blur(); };
     }
-    $("building").value = state.building; $("shadow").value = state.shadow;
+    for (const k of ["building", "shadow", "prop", "unit"]) $(k).value = state[k];
     pose(Q.get("pose") || "rts");
     const keys = new Set(); addEventListener("keydown", (e) => keys.add(e.code)); addEventListener("keyup", (e) => keys.delete(e.code)); addEventListener("blur", () => keys.clear());
     let drag = null; renderer.domElement.addEventListener("pointerdown", (e) => { drag = [e.clientX, e.clientY]; });
@@ -285,7 +329,7 @@ async function main() {
         if (++nf % 30 === 0) gpu = (await renderer.resolveTimestampsAsync("render")) / 30;
         const info = renderer.info.render;
         $("hud").textContent = `buildings ${state.building}: L1 ${stats.L1}  L2 ${stats.L2}  plain box ${stats.box}  baked box ${stats.baked}\n` +
-            `shadow ${state.shadow}   draws ${info.drawCalls ?? info.calls}   triangles ${(info.triangles / 1e6).toFixed(2)} M   GPU ${gpu.toFixed(2)} ms\n` +
+            `props ${state.prop}: ${stats.props}   units ${state.unit}: ${stats.units ?? 0}\n` + `shadow ${state.shadow}   draws ${info.drawCalls ?? info.calls}   triangles ${(info.triangles / 1e6).toFixed(2)} M   GPU ${gpu.toFixed(2)} ms\n` +
             `camera ${camera.position.toArray().map((x) => x.toFixed(0)).join(", ")}   WASD move, Q/E down/up, Shift fast, drag look`;
     });
 
@@ -293,12 +337,18 @@ async function main() {
        the cascades leave out what is past their reach and between them, see the RTS view) ---- */
     const rt = new THREE.RenderTarget(W, H, { depthBuffer: true, samples: 4 });
     const toMeasure = (on) => { camera.aspect = on ? W / H : innerWidth / innerHeight; camera.updateProjectionMatrix(); for (const c of csmNodes) if (c.camera) c.updateFrustums(); };
-    const ms = async () => { renderer.setRenderTarget(rt); renderer.render(scene, camera); await renderer.resolveTimestampsAsync("render");
+    /* ?warm=<n> renders before the 10 timed ones (default 10: the GPU's clock up after the switch, any late pipeline made) */
+    const WARM = +(Q.get("warm") || 10);
+    const ms = async () => { renderer.setRenderTarget(rt); for (let k = 0; k < WARM; k++) renderer.render(scene, camera); await renderer.resolveTimestampsAsync("render");
         for (let k = 0; k < 10; k++) renderer.render(scene, camera); const v = await renderer.resolveTimestampsAsync("render"); renderer.setRenderTarget(null); return v / 10; };
+    /* debug: one setting timed n times at a pose (ms, the spread) */
+    async function rep(pk, t, n = 5) { busy = true; toMeasure(true); setPose(pk); const v = []; try { use(t); apply(camera); for (let i = 0; i < n; i++) v.push(+(await ms()).toFixed(3)); } finally { toMeasure(false); busy = false; } return v; }
     const grab = async () => { renderer.setRenderTarget(rt); for (let k = 0; k < 3; k++) renderer.render(scene, camera); const px = await renderer.readRenderTargetPixelsAsync(rt, 0, 0, W, H); renderer.setRenderTarget(null); return px; };
     const setPose = (k) => { const [p, y, pt] = POSES[k]; camera.position.set(...p); camera.rotation.set(pt, y, 0, "YXZ"); camera.updateMatrixWorld(); };
-    const TESTS = [...METHODS.building.map((b) => [b, "csm"]), ...METHODS.shadow.filter((s) => s !== "csm").map((s) => ["game", s])];
-    const use = ([b, s]) => { state.building = b; state.shadow = s; };
+    /* [building, shadow, prop, unit]: each family's methods with the others at the game's */
+    const TESTS = [...METHODS.building.map((b) => [b, "csm", "game", "game"]), ...METHODS.shadow.filter((s) => s !== "csm").map((s) => ["game", s, "game", "game"]),
+        ...(kinds.length ? METHODS.prop.filter((p) => p !== "game").map((p) => ["game", "csm", p, "game"]) : []), ...(kinds.some((k) => k.unit) ? METHODS.unit.filter((u) => u !== "game").map((u) => ["game", "csm", "game", u]) : [])];
+    const use = ([b, s, p = "game", u = "game"]) => { state.building = b; state.shadow = s; state.prop = p; state.unit = u; };
     async function measure(rounds = 5) {
         busy = true; const saved = { ...state, pos: camera.position.clone(), rot: camera.rotation.clone() }, cost = {}, look = {}, counts = {};
         toMeasure(true);
@@ -309,7 +359,7 @@ async function main() {
                 for (let r = 0; r < rounds; r++) for (const t of TESTS) { use(t); apply(camera); (cost[pk + "|" + t.join(":")] ||= []).push(await ms()); }
                 for (const t of TESTS) { use(t); apply(camera); renderer.info.reset(); renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.setRenderTarget(null);
                     const info = renderer.info.render; counts[pk + "|" + t.join(":")] = { ...stats, draws: info.drawCalls ?? info.calls, tris: info.triangles }; }
-                use(["L1", "bake"]); apply(camera); const ref = await grab();
+                use(["L1", "bake", "full", "lod0"]); apply(camera); const ref = await grab();
                 for (const t of TESTS) { use(t); apply(camera); const img = await grab();
                     look[pk + "|" + t.join(":")] = { look: +(100 * frameSsim(ref, img)).toFixed(1), dE: +meanColourDE(ref, img).toFixed(2) }; }
                 log(`${pk}: measured`);
@@ -333,7 +383,7 @@ async function main() {
         im.data.set(px.subarray(0, W * H * 4));   /* WebGPU reads back top row first */
         x.putImageData(im, 0, 0); const blob = await c.convertToBlob({ type: "image/png" }), url = await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); });
         await fetch("/save?name=" + name + ".png", { method: "POST", body: url }); } finally { toMeasure(false); busy = false; } }
-    window.__t = { measure, state, apply, camera, pose, stats, renderer, scene, diff, shot };
+    window.__t = { measure, state, apply, camera, pose, stats, renderer, scene, diff, shot, kinds, ctr, rep };
     log("ready - press Measure");
 }
 

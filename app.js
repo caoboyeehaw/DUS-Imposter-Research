@@ -169,16 +169,21 @@ async function florasynthImpostor(url) {
 /* ---- the impostor material: mode snap | two4 | three | fs (Florasynth's docs shader: three views, no depth); ao (crown occlusion from depth) ---------------------------- */
 /* inst (foliage/, 8 Dec): a vec4 node (x, y, z offset, scale) per instance - one identity-transform mesh of instanced
    cards, each card the impostor of the baked plant moved and scaled; null: the mesh's own transform places it */
-function impostorMaterial(I, mode, ao, shape = "quad", inst = null) {
+/* yaw (town/, 8 Dec): a float node, each instance's turn about up (radians); the views are read in the turned frame and
+   the card and normals turned back (quad cards only) */
+function impostorMaterial(I, mode, ao, shape = "quad", inst = null, yaw = null) {
+    const yc = yaw ? cos(yaw) : null, ys = yaw ? sin(yaw) : null;
+    const toL = (d) => (yaw ? vec3(d.x.mul(yc).sub(d.z.mul(ys)), d.y, d.x.mul(ys).add(d.z.mul(yc))) : d);
+    const toW = (d) => (yaw ? vec3(d.x.mul(yc).add(d.z.mul(ys)), d.y, d.x.mul(ys).negate().add(d.z.mul(yc))) : d);
     const N = I.N, uC = inst ? inst.xyz.add(vec3(I.centre.x, I.centre.y, I.centre.z).mul(inst.w)) : uniform(I.centre), uRad = inst ? inst.w.mul(I.R) : uniform(I.R);
     const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.9, metalness: 0, alphaTest: 0.5 });
     const rightOf = (v) => { const r = cross(vec3(0, 1, 0), v); return select(dot(r, r).greaterThan(1e-8), normalize(r), vec3(1, 0, 0)); };
-    const camObj = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)).xyz;
+    const camW = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)).xyz, camObj = yaw ? uC.add(toL(camW.sub(uC))) : camW;
     const viewOf = () => { const v = camObj.sub(uC); return normalize(vec3(v.x, max(v.y, 0.0001), v.z)); };
-    m.positionNode = Fn(() => { const v = viewOf(), r = rightOf(v), u = cross(v, r); return uC.add(r.mul(positionGeometry.x).add(u.mul(positionGeometry.y)).mul(uRad)); })();
+    m.positionNode = Fn(() => { const v = viewOf(), r = rightOf(v), u = cross(v, r); return uC.add(toW(r.mul(positionGeometry.x).add(u.mul(positionGeometry.y))).mul(uRad)); })();
     const fold = (d) => { const q = d.xz.div(abs(d.x).add(abs(d.y)).add(abs(d.z))); return vec2(q.x.add(q.y), q.x.sub(q.y)); };
     const unfold = (c) => { const e = c.div(N - 1).mul(2).sub(1), p = vec2(e.x.add(e.y), e.x.sub(e.y)).mul(0.5); return normalize(vec3(p.x, max(float(1).sub(abs(p.x)).sub(abs(p.y)), 0), p.y)); };
-    const cam = camObj, ray = positionLocal.sub(cam), v0 = viewOf();
+    const cam = camObj, ray = toL(positionLocal.sub(camW)), v0 = viewOf();
     const g = fold(v0).mul(0.5).add(0.5).mul(N - 1), base = clamp(floor(g), 0, N - 2), f = g.sub(base), lower = f.x.add(f.y).lessThan(1);
     const cA = select(lower, base, base.add(1)), cB = base.add(vec2(1, 0)), cC = base.add(vec2(0, 1));
     let wA = select(lower, float(1).sub(f.x).sub(f.y), f.x.add(f.y).sub(1)), wB = select(lower, f.x, float(1).sub(f.y)), wC = select(lower, f.y, float(1).sub(f.x));
@@ -230,7 +235,7 @@ function impostorMaterial(I, mode, ao, shape = "quad", inst = null) {
     }
     /* (three takes a shadow's cut-out from maskShadowNode, not from opacityNode / alphaTest) */
     m.maskShadowNode = a.greaterThan(0.5);
-    m.colorNode = col; m.opacityNode = a; m.normalNode = transformNormalToView(normalize(n)).normalize();
+    m.colorNode = col; m.opacityNode = a; m.normalNode = transformNormalToView(normalize(toW(n))).normalize();
     return m;
 }
 

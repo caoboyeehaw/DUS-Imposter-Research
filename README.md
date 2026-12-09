@@ -199,6 +199,52 @@ hardware compare, which filters 2 x 2), crossfaded over 120-150 m.
 The buildings are drawn with their vertex colours only. The game's facade shader (windows, materials) is not ported,
 so costs carry over and exact look numbers will move.
 
+### Props and the JLTV
+
+The game's own world props and a vehicle, placed at random spots clear of the buildings with random turns: 1,950 props
+of 12 kinds (cars, sedans, SUVs, pickups, vans, trucks, buses, bus stops, street lights, fence panels, power pylons,
+20-foot containers) and 40 JLTVs. These models are **not in this repository**: the page loads them from `local/` (git
+ignored) when they are there and runs without them otherwise. Each kind also gets an octahedral impostor (8 x 8 views
+of 128 px, baked from its near model in about 0.5 s) that turns with the instance.
+
+Distances below are for this camera (42 degree view, 1,111 px tall): 0.035 m a pixel is about 51 m, 0.18 is 260 m,
+0.35 is 506 m and 0.6 is 868 m. Measured with a 60-frame warm-up before each timing (`?warm=60`; the GPU idles at
+180 MHz between short bursts, so a cold timing can read 2-3 x high), 5 interleaved rounds, medians.
+
+| GPU ms (buildings at game levels, 3 cascades) | Ground | 30 m up | RTS | Far |
+|---|---|---|---|---|
+| Props: none | 1.63 | 1.56 | 1.33 | 0.54 |
+| **Props: the game's rule** (near model < 51 m, far model to 506 m, big kinds to 868 m; cast < 260 m) | 1.91 | 1.82 | 1.53 | 0.61 |
+| Props: near model everywhere, all casting | 1.89 | 1.92 | 2.44 | 0.64 |
+| Props: impostor (3 views) past 51 m | 1.80 | 2.31 | 1.65 | 0.64 |
+| Props: nearest-view impostor past 51 m | 1.92 | 2.08 | 1.63 | 0.58 |
+| JLTV: LOD0 always | 2.16 | 2.27 | 1.87 | 0.79 |
+| **JLTV: the game's rule** (LOD0 while >= 20 px, LOD2 below) | 1.91 | 1.82 | 1.53 | 0.61 |
+| JLTV: LOD0 / LOD1 at 60 px / LOD2 at 20 px | 1.97 | 2.05 | 1.63 | 0.63 |
+| JLTV: impostor below 20 px | 1.80 | 1.93 | 1.65 | 0.60 |
+| JLTV: none | 1.86 | 1.94 | 1.52 | 0.58 |
+
+- The props' far models are 60-800 triangles. An impostor card costs more per pixel than that, so impostors do not pay
+  for props: they are equal or slower at every pose. **Keep the game's near / far model chain.**
+- The casting rule matters more than the models. With every prop casting, the RTS view costs 0.9 ms more.
+- The JLTV's LOD0 is 11,878 triangles. The game's 20 px switch to LOD2 (956 triangles) leaves 40 JLTVs within noise
+  of none at all. A middle LOD1 step or an impostor below 20 px gains nothing measurable. **Keep the game's rule.**
+- Units move, so they are never baked: they always cast live, into the near map.
+- With props in and the GPU warmed, the cascades and the live 150 m + bake band are within noise of each other on
+  the GPU (about +-0.3 ms here). The look gain and the CPU gain (static casters past 150 m leave the per-frame shadow
+  pass) stand.
+
+**Fixed distances, matched to the shadow bands** (this camera; the game's rules are in metres a pixel):
+
+| Kind | Near model | Far model | Hidden past | Live shadow | Baked shadow |
+|---|---|---|---|---|---|
+| Buildings | < 506 m (L1) | L2 to 868 m, plain box past | 3.4-7 km (by size) | < 150 m | past 120-150 m |
+| Props | < 51 m | to 506 m (big kinds 868 m) | 506 / 868 m | < 150 m | past 120-150 m |
+| Units (JLTV) | while >= 20 px (about 217 m) | LOD2 below | never | always | never |
+
+The props' own cast limit (260 m in the game) sits past the 150 m live band, so on the revamp maps it can be dropped to
+150 m with no visible change: past the band their shadow comes from the bake.
+
 ## Run it
 
 Needs Node 18+ and a browser with WebGPU (Chrome or Edge).
@@ -234,6 +280,7 @@ redistribution.
 - `foliage/foliage.js`: the grass (the game's patch walk and card shader, kept-card blocks, clump impostors) and the
   shrubs (three mesh levels, instanced impostors)
 - `town/town.js`: the town (the game's building levels, the baked box atlas, the baked sun shadow and the near live map)
+- `town/kinds.js`: props and vehicles (GLB and the game's `.btx` textures, near / far levels, turned impostors)
 - `assets/town-bakhmut.bin`: the 1,000 buildings (see `assets/README.md` for its licence)
 - `tree-source.js`: the procedural tree and shrub
 - `results/`: the JSON results of the runs above

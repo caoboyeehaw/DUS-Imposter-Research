@@ -1,480 +1,1032 @@
 {
- "when": "2026-12-09T04:41:44.084Z",
- "rounds": 7,
+ "when": "2026-12-09T04:53:35.455Z",
+ "rounds": 5,
  "dens": 3.24,
  "nearShadow": 150,
  "gpuMs": {
-  "ground|L1:csm": 1.494,
-  "ground|game:csm": 1.461,
-  "ground|bakedbox:csm": 1.481,
-  "ground|bakedbox2:csm": 1.475,
-  "ground|boxnear:csm": 1.52,
-  "ground|allbaked:csm": 2.772,
-  "ground|game:near+bake": 1.278,
-  "ground|game:bake": 1.343,
-  "ground|game:none": 0.963,
-  "low|L1:csm": 1.632,
-  "low|game:csm": 1.501,
-  "low|bakedbox:csm": 1.606,
-  "low|bakedbox2:csm": 1.461,
-  "low|boxnear:csm": 1.75,
-  "low|allbaked:csm": 2.464,
-  "low|game:near+bake": 1.258,
-  "low|game:bake": 1.311,
-  "low|game:none": 0.99,
-  "rts|L1:csm": 1.606,
-  "rts|game:csm": 1.153,
-  "rts|bakedbox:csm": 1.343,
-  "rts|bakedbox2:csm": 1.173,
-  "rts|boxnear:csm": 1.652,
-  "rts|allbaked:csm": 1.652,
-  "rts|game:near+bake": 1.094,
-  "rts|game:bake": 1.153,
-  "rts|game:none": 0.8,
-  "far|L1:csm": 1.481,
-  "far|game:csm": 0.518,
-  "far|bakedbox:csm": 0.734,
-  "far|bakedbox2:csm": 0.695,
-  "far|boxnear:csm": 0.721,
-  "far|allbaked:csm": 0.747,
-  "far|game:near+bake": 0.531,
-  "far|game:bake": 0.518,
-  "far|game:none": 0.367
+  "ground|L1:csm:game:game": 1.927,
+  "ground|game:csm:game:game": 1.907,
+  "ground|bakedbox:csm:game:game": 1.999,
+  "ground|bakedbox2:csm:game:game": 1.842,
+  "ground|boxnear:csm:game:game": 1.894,
+  "ground|allbaked:csm:game:game": 3.087,
+  "ground|game:near+bake:game:game": 1.737,
+  "ground|game:bake:game:game": 1.776,
+  "ground|game:none:game:game": 1.75,
+  "ground|game:csm:full:game": 1.894,
+  "ground|game:csm:imp:game": 1.802,
+  "ground|game:csm:impsnap:game": 1.92,
+  "ground|game:csm:none:game": 1.632,
+  "ground|game:csm:game:lod0": 2.156,
+  "ground|game:csm:game:chain": 1.966,
+  "ground|game:csm:game:imp": 1.802,
+  "ground|game:csm:game:none": 1.855,
+  "low|L1:csm:game:game": 1.986,
+  "low|game:csm:game:game": 1.815,
+  "low|bakedbox:csm:game:game": 1.96,
+  "low|bakedbox2:csm:game:game": 1.763,
+  "low|boxnear:csm:game:game": 2.195,
+  "low|allbaked:csm:game:game": 2.897,
+  "low|game:near+bake:game:game": 2.117,
+  "low|game:bake:game:game": 1.789,
+  "low|game:none:game:game": 1.737,
+  "low|game:csm:full:game": 1.92,
+  "low|game:csm:imp:game": 2.307,
+  "low|game:csm:impsnap:game": 2.084,
+  "low|game:csm:none:game": 1.56,
+  "low|game:csm:game:lod0": 2.268,
+  "low|game:csm:game:chain": 2.051,
+  "low|game:csm:game:imp": 1.933,
+  "low|game:csm:game:none": 1.94,
+  "rts|L1:csm:game:game": 1.901,
+  "rts|game:csm:game:game": 1.534,
+  "rts|bakedbox:csm:game:game": 1.855,
+  "rts|bakedbox2:csm:game:game": 1.56,
+  "rts|boxnear:csm:game:game": 2.005,
+  "rts|allbaked:csm:game:game": 1.979,
+  "rts|game:near+bake:game:game": 1.828,
+  "rts|game:bake:game:game": 1.855,
+  "rts|game:none:game:game": 1.684,
+  "rts|game:csm:full:game": 2.438,
+  "rts|game:csm:imp:game": 1.645,
+  "rts|game:csm:impsnap:game": 1.632,
+  "rts|game:csm:none:game": 1.33,
+  "rts|game:csm:game:lod0": 1.874,
+  "rts|game:csm:game:chain": 1.632,
+  "rts|game:csm:game:imp": 1.652,
+  "rts|game:csm:game:none": 1.52,
+  "far|L1:csm:game:game": 1.488,
+  "far|game:csm:game:game": 0.609,
+  "far|bakedbox:csm:game:game": 0.852,
+  "far|bakedbox2:csm:game:game": 0.754,
+  "far|boxnear:csm:game:game": 0.767,
+  "far|allbaked:csm:game:game": 0.8,
+  "far|game:near+bake:game:game": 0.596,
+  "far|game:bake:game:game": 0.57,
+  "far|game:none:game:game": 0.465,
+  "far|game:csm:full:game": 0.642,
+  "far|game:csm:imp:game": 0.636,
+  "far|game:csm:impsnap:game": 0.577,
+  "far|game:csm:none:game": 0.537,
+  "far|game:csm:game:lod0": 0.793,
+  "far|game:csm:game:chain": 0.629,
+  "far|game:csm:game:imp": 0.596,
+  "far|game:csm:game:none": 0.583
  },
  "look": {
-  "ground|L1:csm": {
-   "look": 99.3,
-   "dE": 0.04
-  },
-  "ground|game:csm": {
-   "look": 99.3,
-   "dE": 0.04
-  },
-  "ground|bakedbox:csm": {
-   "look": 99.3,
-   "dE": 0.04
-  },
-  "ground|bakedbox2:csm": {
-   "look": 99.3,
-   "dE": 0.04
-  },
-  "ground|boxnear:csm": {
-   "look": 99.3,
-   "dE": 0.04
-  },
-  "ground|allbaked:csm": {
-   "look": 83.8,
-   "dE": 2.78
-  },
-  "ground|game:near+bake": {
-   "look": 99.3,
+  "ground|L1:csm:game:game": {
+   "look": 98.9,
    "dE": 0.02
   },
-  "ground|game:bake": {
-   "look": 100,
-   "dE": 0
-  },
-  "ground|game:none": {
-   "look": 96.2,
-   "dE": 0.23
-  },
-  "low|L1:csm": {
+  "ground|game:csm:game:game": {
    "look": 98.9,
-   "dE": 0.03
+   "dE": 0.02
   },
-  "low|game:csm": {
+  "ground|bakedbox:csm:game:game": {
    "look": 98.9,
-   "dE": 0.03
+   "dE": 0.02
   },
-  "low|bakedbox:csm": {
-   "look": 98.2,
+  "ground|bakedbox2:csm:game:game": {
+   "look": 98.9,
+   "dE": 0.02
+  },
+  "ground|boxnear:csm:game:game": {
+   "look": 98.9,
+   "dE": 0.02
+  },
+  "ground|allbaked:csm:game:game": {
+   "look": 84.2,
+   "dE": 2.68
+  },
+  "ground|game:near+bake:game:game": {
+   "look": 99,
    "dE": 0.05
   },
-  "low|bakedbox2:csm": {
+  "ground|game:bake:game:game": {
+   "look": 99.9,
+   "dE": 0.01
+  },
+  "ground|game:none:game:game": {
+   "look": 95.7,
+   "dE": 0.27
+  },
+  "ground|game:csm:full:game": {
+   "look": 99,
+   "dE": 0.04
+  },
+  "ground|game:csm:imp:game": {
    "look": 98.9,
+   "dE": 0.04
+  },
+  "ground|game:csm:impsnap:game": {
+   "look": 98.9,
+   "dE": 0.04
+  },
+  "ground|game:csm:none:game": {
+   "look": 95.9,
+   "dE": 0.05
+  },
+  "ground|game:csm:game:lod0": {
+   "look": 98.9,
+   "dE": 0.02
+  },
+  "ground|game:csm:game:chain": {
+   "look": 98.9,
+   "dE": 0.02
+  },
+  "ground|game:csm:game:imp": {
+   "look": 98.9,
+   "dE": 0.02
+  },
+  "ground|game:csm:game:none": {
+   "look": 98.9,
+   "dE": 0.02
+  },
+  "low|L1:csm:game:game": {
+   "look": 97.5,
+   "dE": 0.07
+  },
+  "low|game:csm:game:game": {
+   "look": 97.5,
+   "dE": 0.07
+  },
+  "low|bakedbox:csm:game:game": {
+   "look": 96.9,
+   "dE": 0.1
+  },
+  "low|bakedbox2:csm:game:game": {
+   "look": 97.5,
+   "dE": 0.07
+  },
+  "low|boxnear:csm:game:game": {
+   "look": 94.8,
+   "dE": 0.17
+  },
+  "low|allbaked:csm:game:game": {
+   "look": 82.8,
+   "dE": 0.67
+  },
+  "low|game:near+bake:game:game": {
+   "look": 98,
+   "dE": 0.04
+  },
+  "low|game:bake:game:game": {
+   "look": 98.6,
+   "dE": 0.05
+  },
+  "low|game:none:game:game": {
+   "look": 94.9,
+   "dE": 0.27
+  },
+  "low|game:csm:full:game": {
+   "look": 98.8,
    "dE": 0.03
   },
-  "low|boxnear:csm": {
+  "low|game:csm:imp:game": {
+   "look": 96.4,
+   "dE": 0.09
+  },
+  "low|game:csm:impsnap:game": {
+   "look": 95.7,
+   "dE": 0.06
+  },
+  "low|game:csm:none:game": {
+   "look": 94.2,
+   "dE": 0.33
+  },
+  "low|game:csm:game:lod0": {
+   "look": 97.2,
+   "dE": 0.08
+  },
+  "low|game:csm:game:chain": {
+   "look": 97.5,
+   "dE": 0.07
+  },
+  "low|game:csm:game:imp": {
+   "look": 97.5,
+   "dE": 0.07
+  },
+  "low|game:csm:game:none": {
+   "look": 97.3,
+   "dE": 0.06
+  },
+  "rts|L1:csm:game:game": {
+   "look": 96.2,
+   "dE": 0.15
+  },
+  "rts|game:csm:game:game": {
+   "look": 96,
+   "dE": 0.15
+  },
+  "rts|bakedbox:csm:game:game": {
+   "look": 93.1,
+   "dE": 0.02
+  },
+  "rts|bakedbox2:csm:game:game": {
+   "look": 96,
+   "dE": 0.15
+  },
+  "rts|boxnear:csm:game:game": {
+   "look": 84,
+   "dE": 0.33
+  },
+  "rts|allbaked:csm:game:game": {
+   "look": 84,
+   "dE": 0.33
+  },
+  "rts|game:near+bake:game:game": {
+   "look": 98.8,
+   "dE": 0.05
+  },
+  "rts|game:bake:game:game": {
+   "look": 98.8,
+   "dE": 0.05
+  },
+  "rts|game:none:game:game": {
+   "look": 93.8,
+   "dE": 0.35
+  },
+  "rts|game:csm:full:game": {
+   "look": 97.1,
+   "dE": 0.17
+  },
+  "rts|game:csm:imp:game": {
+   "look": 93.9,
+   "dE": 0.25
+  },
+  "rts|game:csm:impsnap:game": {
+   "look": 93.9,
+   "dE": 0.25
+  },
+  "rts|game:csm:none:game": {
+   "look": 90.3,
+   "dE": 0.24
+  },
+  "rts|game:csm:game:lod0": {
    "look": 95.9,
    "dE": 0.14
   },
-  "low|allbaked:csm": {
-   "look": 83.9,
-   "dE": 0.6
-  },
-  "low|game:near+bake": {
-   "look": 99.3,
-   "dE": 0
-  },
-  "low|game:bake": {
-   "look": 99.9,
-   "dE": 0
-  },
-  "low|game:none": {
-   "look": 96.2,
-   "dE": 0.29
-  },
-  "rts|L1:csm": {
-   "look": 97.6,
+  "rts|game:csm:game:chain": {
+   "look": 96,
    "dE": 0.15
   },
-  "rts|game:csm": {
-   "look": 97.4,
+  "rts|game:csm:game:imp": {
+   "look": 96,
    "dE": 0.15
   },
-  "rts|bakedbox:csm": {
-   "look": 94.2,
-   "dE": 0.01
+  "rts|game:csm:game:none": {
+   "look": 95.9,
+   "dE": 0.16
   },
-  "rts|bakedbox2:csm": {
-   "look": 97.4,
-   "dE": 0.15
-  },
-  "rts|boxnear:csm": {
-   "look": 83.9,
-   "dE": 0.44
-  },
-  "rts|allbaked:csm": {
-   "look": 83.9,
-   "dE": 0.44
-  },
-  "rts|game:near+bake": {
-   "look": 99.8,
-   "dE": 0
-  },
-  "rts|game:bake": {
-   "look": 99.8,
-   "dE": 0
-  },
-  "rts|game:none": {
-   "look": 95,
-   "dE": 0.34
-  },
-  "far|L1:csm": {
-   "look": 99.8,
+  "far|L1:csm:game:game": {
+   "look": 99.6,
    "dE": 0.02
   },
-  "far|game:csm": {
+  "far|game:csm:game:game": {
+   "look": 97.5,
+   "dE": 0.25
+  },
+  "far|bakedbox:csm:game:game": {
+   "look": 98.6,
+   "dE": 0.03
+  },
+  "far|bakedbox2:csm:game:game": {
+   "look": 99.1,
+   "dE": 0.01
+  },
+  "far|boxnear:csm:game:game": {
+   "look": 98.6,
+   "dE": 0.03
+  },
+  "far|allbaked:csm:game:game": {
+   "look": 98.6,
+   "dE": 0.03
+  },
+  "far|game:near+bake:game:game": {
+   "look": 97.7,
+   "dE": 0.23
+  },
+  "far|game:bake:game:game": {
+   "look": 97.7,
+   "dE": 0.23
+  },
+  "far|game:none:game:game": {
+   "look": 97.5,
+   "dE": 0.25
+  },
+  "far|game:csm:full:game": {
    "look": 97.6,
    "dE": 0.25
   },
-  "far|bakedbox:csm": {
-   "look": 98.8,
-   "dE": 0.03
+  "far|game:csm:imp:game": {
+   "look": 97.4,
+   "dE": 0.25
   },
-  "far|bakedbox2:csm": {
-   "look": 99.3,
-   "dE": 0.01
+  "far|game:csm:impsnap:game": {
+   "look": 97.4,
+   "dE": 0.25
   },
-  "far|boxnear:csm": {
-   "look": 98.8,
-   "dE": 0.03
+  "far|game:csm:none:game": {
+   "look": 96.9,
+   "dE": 0.22
   },
-  "far|allbaked:csm": {
-   "look": 98.8,
-   "dE": 0.03
+  "far|game:csm:game:lod0": {
+   "look": 97.5,
+   "dE": 0.24
   },
-  "far|game:near+bake": {
-   "look": 97.8,
-   "dE": 0.23
+  "far|game:csm:game:chain": {
+   "look": 97.5,
+   "dE": 0.25
   },
-  "far|game:bake": {
-   "look": 97.8,
-   "dE": 0.23
+  "far|game:csm:game:imp": {
+   "look": 97.5,
+   "dE": 0.24
   },
-  "far|game:none": {
-   "look": 97.6,
+  "far|game:csm:game:none": {
+   "look": 97.4,
    "dE": 0.25
   }
  },
  "counts": {
-  "ground|L1:csm": {
+  "ground|L1:csm:game:game": {
+   "props": 530,
+   "units": 25,
    "L1": 627,
    "L2": 0,
    "box": 0,
    "baked": 0,
-   "draws": 887,
-   "tris": 324940
+   "draws": 676,
+   "tris": 483658
   },
-  "ground|game:csm": {
+  "ground|game:csm:game:game": {
+   "props": 530,
+   "units": 25,
    "L1": 307,
    "L2": 320,
    "box": 0,
    "baked": 0,
-   "draws": 628,
-   "tris": 136294
+   "draws": 676,
+   "tris": 388855
   },
-  "ground|bakedbox:csm": {
+  "ground|bakedbox:csm:game:game": {
+   "props": 530,
+   "units": 25,
    "L1": 307,
    "L2": 0,
    "box": 0,
    "baked": 320,
-   "draws": 628,
-   "tris": 112860
+   "draws": 676,
+   "tris": 365421
   },
-  "ground|bakedbox2:csm": {
+  "ground|bakedbox2:csm:game:game": {
+   "props": 530,
+   "units": 25,
    "L1": 307,
    "L2": 320,
    "box": 0,
    "baked": 0,
-   "draws": 628,
-   "tris": 136294
+   "draws": 676,
+   "tris": 388855
   },
-  "ground|boxnear:csm": {
+  "ground|boxnear:csm:game:game": {
+   "props": 530,
+   "units": 25,
    "L1": 76,
    "L2": 0,
    "box": 0,
    "baked": 551,
-   "draws": 628,
-   "tris": 33135
+   "draws": 676,
+   "tris": 285696
   },
-  "ground|allbaked:csm": {
+  "ground|allbaked:csm:game:game": {
+   "props": 530,
+   "units": 25,
    "L1": 0,
    "L2": 0,
    "box": 0,
    "baked": 627,
-   "draws": 628,
-   "tris": 6272
+   "draws": 676,
+   "tris": 258833
   },
-  "ground|game:near+bake": {
+  "ground|game:near+bake:game:game": {
+   "props": 530,
+   "units": 25,
    "L1": 307,
    "L2": 320,
    "box": 0,
    "baked": 0,
-   "draws": 691,
-   "tris": 158361
+   "draws": 768,
+   "tris": 519755
   },
-  "ground|game:bake": {
+  "ground|game:bake:game:game": {
+   "props": 530,
+   "units": 25,
    "L1": 307,
    "L2": 320,
    "box": 0,
    "baked": 0,
-   "draws": 628,
-   "tris": 136294
+   "draws": 676,
+   "tris": 388855
   },
-  "ground|game:none": {
+  "ground|game:none:game:game": {
+   "props": 530,
+   "units": 25,
    "L1": 307,
    "L2": 320,
    "box": 0,
    "baked": 0,
-   "draws": 628,
-   "tris": 136294
+   "draws": 676,
+   "tris": 388855
   },
-  "low|L1:csm": {
+  "ground|game:csm:full:game": {
+   "props": 530,
+   "units": 25,
+   "L1": 307,
+   "L2": 320,
+   "box": 0,
+   "baked": 0,
+   "draws": 649,
+   "tris": 501706
+  },
+  "ground|game:csm:imp:game": {
+   "props": 530,
+   "units": 25,
+   "L1": 307,
+   "L2": 320,
+   "box": 0,
+   "baked": 0,
+   "draws": 671,
+   "tris": 208990
+  },
+  "ground|game:csm:impsnap:game": {
+   "props": 530,
+   "units": 25,
+   "L1": 307,
+   "L2": 320,
+   "box": 0,
+   "baked": 0,
+   "draws": 662,
+   "tris": 208990
+  },
+  "ground|game:csm:none:game": {
+   "props": 0,
+   "units": 25,
+   "L1": 307,
+   "L2": 320,
+   "box": 0,
+   "baked": 0,
+   "draws": 630,
+   "tris": 203882
+  },
+  "ground|game:csm:game:lod0": {
+   "props": 530,
+   "units": 25,
+   "L1": 307,
+   "L2": 320,
+   "box": 0,
+   "baked": 0,
+   "draws": 675,
+   "tris": 618217
+  },
+  "ground|game:csm:game:chain": {
+   "props": 530,
+   "units": 25,
+   "L1": 307,
+   "L2": 320,
+   "box": 0,
+   "baked": 0,
+   "draws": 677,
+   "tris": 367465
+  },
+  "ground|game:csm:game:imp": {
+   "props": 530,
+   "units": 25,
+   "L1": 307,
+   "L2": 320,
+   "box": 0,
+   "baked": 0,
+   "draws": 676,
+   "tris": 368821
+  },
+  "ground|game:csm:game:none": {
+   "props": 530,
+   "units": 0,
+   "L1": 307,
+   "L2": 320,
+   "box": 0,
+   "baked": 0,
+   "draws": 674,
+   "tris": 321267
+  },
+  "low|L1:csm:game:game": {
+   "props": 530,
+   "units": 28,
    "L1": 746,
    "L2": 0,
    "box": 0,
    "baked": 0,
-   "draws": 1033,
-   "tris": 381257
+   "draws": 784,
+   "tris": 519370
   },
-  "low|game:csm": {
+  "low|game:csm:game:game": {
+   "props": 530,
+   "units": 28,
    "L1": 306,
    "L2": 439,
    "box": 1,
    "baked": 0,
-   "draws": 745,
-   "tris": 147632
+   "draws": 784,
+   "tris": 392185
   },
-  "low|bakedbox:csm": {
+  "low|bakedbox:csm:game:game": {
+   "props": 530,
+   "units": 28,
    "L1": 306,
    "L2": 0,
    "box": 0,
    "baked": 440,
-   "draws": 745,
-   "tris": 115631
+   "draws": 784,
+   "tris": 360184
   },
-  "low|bakedbox2:csm": {
+  "low|bakedbox2:csm:game:game": {
+   "props": 530,
+   "units": 28,
    "L1": 306,
    "L2": 439,
    "box": 0,
    "baked": 1,
-   "draws": 745,
-   "tris": 147628
+   "draws": 784,
+   "tris": 392181
   },
-  "low|boxnear:csm": {
+  "low|boxnear:csm:game:game": {
+   "props": 530,
+   "units": 28,
    "L1": 70,
    "L2": 0,
    "box": 0,
    "baked": 676,
-   "draws": 746,
-   "tris": 30846
+   "draws": 785,
+   "tris": 275399
   },
-  "low|allbaked:csm": {
+  "low|allbaked:csm:game:game": {
+   "props": 530,
+   "units": 28,
    "L1": 0,
    "L2": 0,
    "box": 0,
    "baked": 746,
+   "draws": 786,
+   "tris": 252015
+  },
+  "low|game:near+bake:game:game": {
+   "props": 530,
+   "units": 28,
+   "L1": 306,
+   "L2": 439,
+   "box": 1,
+   "baked": 0,
+   "draws": 866,
+   "tris": 503565
+  },
+  "low|game:bake:game:game": {
+   "props": 530,
+   "units": 28,
+   "L1": 306,
+   "L2": 439,
+   "box": 1,
+   "baked": 0,
+   "draws": 784,
+   "tris": 392185
+  },
+  "low|game:none:game:game": {
+   "props": 530,
+   "units": 28,
+   "L1": 306,
+   "L2": 439,
+   "box": 1,
+   "baked": 0,
+   "draws": 784,
+   "tris": 392185
+  },
+  "low|game:csm:full:game": {
+   "props": 530,
+   "units": 28,
+   "L1": 306,
+   "L2": 439,
+   "box": 1,
+   "baked": 0,
+   "draws": 766,
+   "tris": 509232
+  },
+  "low|game:csm:imp:game": {
+   "props": 530,
+   "units": 28,
+   "L1": 306,
+   "L2": 439,
+   "box": 1,
+   "baked": 0,
+   "draws": 777,
+   "tris": 208226
+  },
+  "low|game:csm:impsnap:game": {
+   "props": 530,
+   "units": 28,
+   "L1": 306,
+   "L2": 439,
+   "box": 1,
+   "baked": 0,
+   "draws": 770,
+   "tris": 208226
+  },
+  "low|game:csm:none:game": {
+   "props": 0,
+   "units": 28,
+   "L1": 306,
+   "L2": 439,
+   "box": 1,
+   "baked": 0,
    "draws": 747,
-   "tris": 7462
+   "tris": 207166
   },
-  "low|game:near+bake": {
+  "low|game:csm:game:lod0": {
+   "props": 530,
+   "units": 28,
    "L1": 306,
    "L2": 439,
    "box": 1,
    "baked": 0,
-   "draws": 807,
-   "tris": 169346
+   "draws": 783,
+   "tris": 665235
   },
-  "low|game:bake": {
+  "low|game:csm:game:chain": {
+   "props": 530,
+   "units": 28,
    "L1": 306,
    "L2": 439,
    "box": 1,
    "baked": 0,
-   "draws": 745,
-   "tris": 147632
+   "draws": 785,
+   "tris": 377925
   },
-  "low|game:none": {
+  "low|game:csm:game:imp": {
+   "props": 530,
+   "units": 28,
    "L1": 306,
    "L2": 439,
    "box": 1,
    "baked": 0,
-   "draws": 745,
-   "tris": 147632
+   "draws": 784,
+   "tris": 368335
   },
-  "rts|L1:csm": {
+  "low|game:csm:game:none": {
+   "props": 530,
+   "units": 0,
+   "L1": 306,
+   "L2": 439,
+   "box": 1,
+   "baked": 0,
+   "draws": 782,
+   "tris": 332651
+  },
+  "rts|L1:csm:game:game": {
+   "props": 493,
+   "units": 27,
    "L1": 715,
    "L2": 0,
    "box": 0,
    "baked": 0,
-   "draws": 612,
-   "tris": 224738
+   "draws": 749,
+   "tris": 464466
   },
-  "rts|game:csm": {
+  "rts|game:csm:game:game": {
+   "props": 493,
+   "units": 27,
    "L1": 263,
    "L2": 452,
    "box": 0,
    "baked": 0,
-   "draws": 714,
-   "tris": 133107
+   "draws": 749,
+   "tris": 334299
   },
-  "rts|bakedbox:csm": {
+  "rts|bakedbox:csm:game:game": {
+   "props": 493,
+   "units": 27,
    "L1": 263,
    "L2": 0,
    "box": 0,
    "baked": 452,
+   "draws": 750,
+   "tris": 301426
+  },
+  "rts|bakedbox2:csm:game:game": {
+   "props": 493,
+   "units": 27,
+   "L1": 263,
+   "L2": 452,
+   "box": 0,
+   "baked": 0,
+   "draws": 749,
+   "tris": 334299
+  },
+  "rts|boxnear:csm:game:game": {
+   "props": 493,
+   "units": 27,
+   "L1": 0,
+   "L2": 0,
+   "box": 0,
+   "baked": 715,
+   "draws": 751,
+   "tris": 208344
+  },
+  "rts|allbaked:csm:game:game": {
+   "props": 493,
+   "units": 27,
+   "L1": 0,
+   "L2": 0,
+   "box": 0,
+   "baked": 715,
+   "draws": 751,
+   "tris": 208344
+  },
+  "rts|game:near+bake:game:game": {
+   "props": 493,
+   "units": 27,
+   "L1": 263,
+   "L2": 452,
+   "box": 0,
+   "baked": 0,
+   "draws": 791,
+   "tris": 373403
+  },
+  "rts|game:bake:game:game": {
+   "props": 493,
+   "units": 27,
+   "L1": 263,
+   "L2": 452,
+   "box": 0,
+   "baked": 0,
+   "draws": 749,
+   "tris": 334299
+  },
+  "rts|game:none:game:game": {
+   "props": 493,
+   "units": 27,
+   "L1": 263,
+   "L2": 452,
+   "box": 0,
+   "baked": 0,
+   "draws": 749,
+   "tris": 334299
+  },
+  "rts|game:csm:full:game": {
+   "props": 493,
+   "units": 27,
+   "L1": 263,
+   "L2": 452,
+   "box": 0,
+   "baked": 0,
+   "draws": 734,
+   "tris": 440943
+  },
+  "rts|game:csm:imp:game": {
+   "props": 493,
+   "units": 27,
+   "L1": 263,
+   "L2": 452,
+   "box": 0,
+   "baked": 0,
+   "draws": 735,
+   "tris": 159905
+  },
+  "rts|game:csm:impsnap:game": {
+   "props": 493,
+   "units": 27,
+   "L1": 263,
+   "L2": 452,
+   "box": 0,
+   "baked": 0,
+   "draws": 735,
+   "tris": 159905
+  },
+  "rts|game:csm:none:game": {
+   "props": 0,
+   "units": 27,
+   "L1": 263,
+   "L2": 452,
+   "box": 0,
+   "baked": 0,
    "draws": 715,
-   "tris": 100234
+   "tris": 158919
   },
-  "rts|bakedbox2:csm": {
+  "rts|game:csm:game:lod0": {
+   "props": 493,
+   "units": 27,
    "L1": 263,
    "L2": 452,
    "box": 0,
    "baked": 0,
-   "draws": 714,
-   "tris": 133107
+   "draws": 749,
+   "tris": 629193
   },
-  "rts|boxnear:csm": {
-   "L1": 0,
-   "L2": 0,
-   "box": 0,
-   "baked": 715,
-   "draws": 716,
-   "tris": 7152
-  },
-  "rts|allbaked:csm": {
-   "L1": 0,
-   "L2": 0,
-   "box": 0,
-   "baked": 715,
-   "draws": 716,
-   "tris": 7152
-  },
-  "rts|game:near+bake": {
+  "rts|game:csm:game:chain": {
+   "props": 493,
+   "units": 27,
    "L1": 263,
    "L2": 452,
    "box": 0,
    "baked": 0,
-   "draws": 289,
-   "tris": 105204
+   "draws": 749,
+   "tris": 334299
   },
-  "rts|game:bake": {
+  "rts|game:csm:game:imp": {
+   "props": 493,
+   "units": 27,
    "L1": 263,
    "L2": 452,
    "box": 0,
    "baked": 0,
-   "draws": 714,
-   "tris": 133107
+   "draws": 749,
+   "tris": 308541
   },
-  "rts|game:none": {
+  "rts|game:csm:game:none": {
+   "props": 493,
+   "units": 0,
    "L1": 263,
    "L2": 452,
    "box": 0,
    "baked": 0,
-   "draws": 714,
-   "tris": 133107
+   "draws": 748,
+   "tris": 308487
   },
-  "far|L1:csm": {
+  "far|L1:csm:game:game": {
+   "props": 58,
+   "units": 40,
    "L1": 1000,
    "L2": 0,
    "box": 0,
    "baked": 0,
-   "draws": 1001,
-   "tris": 361549
+   "draws": 1009,
+   "tris": 443186
   },
-  "far|game:csm": {
+  "far|game:csm:game:game": {
+   "props": 58,
+   "units": 40,
    "L1": 0,
    "L2": 297,
    "box": 703,
    "baked": 0,
-   "draws": 1001,
-   "tris": 34977
+   "draws": 1009,
+   "tris": 116614
   },
-  "far|bakedbox:csm": {
+  "far|bakedbox:csm:game:game": {
+   "props": 58,
+   "units": 40,
    "L1": 0,
    "L2": 0,
    "box": 0,
    "baked": 1000,
-   "draws": 1001,
-   "tris": 10002
+   "draws": 1009,
+   "tris": 91639
   },
-  "far|bakedbox2:csm": {
+  "far|bakedbox2:csm:game:game": {
+   "props": 58,
+   "units": 40,
    "L1": 0,
    "L2": 297,
    "box": 0,
    "baked": 703,
-   "draws": 1001,
-   "tris": 32229
+   "draws": 1009,
+   "tris": 113866
   },
-  "far|boxnear:csm": {
+  "far|boxnear:csm:game:game": {
+   "props": 58,
+   "units": 40,
    "L1": 0,
    "L2": 0,
    "box": 0,
    "baked": 1000,
-   "draws": 1001,
-   "tris": 10002
+   "draws": 1009,
+   "tris": 91639
   },
-  "far|allbaked:csm": {
+  "far|allbaked:csm:game:game": {
+   "props": 58,
+   "units": 40,
    "L1": 0,
    "L2": 0,
    "box": 0,
    "baked": 1000,
-   "draws": 1001,
-   "tris": 10002
+   "draws": 1009,
+   "tris": 91639
   },
-  "far|game:near+bake": {
+  "far|game:near+bake:game:game": {
+   "props": 58,
+   "units": 40,
    "L1": 0,
    "L2": 297,
    "box": 703,
    "baked": 0,
-   "draws": 1001,
-   "tris": 34977
+   "draws": 1010,
+   "tris": 154854
   },
-  "far|game:bake": {
+  "far|game:bake:game:game": {
+   "props": 58,
+   "units": 40,
    "L1": 0,
    "L2": 297,
    "box": 703,
    "baked": 0,
-   "draws": 1001,
-   "tris": 34977
+   "draws": 1009,
+   "tris": 116614
   },
-  "far|game:none": {
+  "far|game:none:game:game": {
+   "props": 58,
+   "units": 40,
    "L1": 0,
    "L2": 297,
    "box": 703,
    "baked": 0,
-   "draws": 1001,
-   "tris": 34977
+   "draws": 1009,
+   "tris": 116614
+  },
+  "far|game:csm:full:game": {
+   "props": 58,
+   "units": 40,
+   "L1": 0,
+   "L2": 297,
+   "box": 703,
+   "baked": 0,
+   "draws": 1009,
+   "tris": 135405
+  },
+  "far|game:csm:imp:game": {
+   "props": 58,
+   "units": 40,
+   "L1": 0,
+   "L2": 297,
+   "box": 703,
+   "baked": 0,
+   "draws": 1006,
+   "tris": 73333
+  },
+  "far|game:csm:impsnap:game": {
+   "props": 58,
+   "units": 40,
+   "L1": 0,
+   "L2": 297,
+   "box": 703,
+   "baked": 0,
+   "draws": 1006,
+   "tris": 73333
+  },
+  "far|game:csm:none:game": {
+   "props": 0,
+   "units": 40,
+   "L1": 0,
+   "L2": 297,
+   "box": 703,
+   "baked": 0,
+   "draws": 1002,
+   "tris": 73217
+  },
+  "far|game:csm:game:lod0": {
+   "props": 58,
+   "units": 40,
+   "L1": 0,
+   "L2": 297,
+   "box": 703,
+   "baked": 0,
+   "draws": 1009,
+   "tris": 553494
+  },
+  "far|game:csm:game:chain": {
+   "props": 58,
+   "units": 40,
+   "L1": 0,
+   "L2": 297,
+   "box": 703,
+   "baked": 0,
+   "draws": 1009,
+   "tris": 116614
+  },
+  "far|game:csm:game:imp": {
+   "props": 58,
+   "units": 40,
+   "L1": 0,
+   "L2": 297,
+   "box": 703,
+   "baked": 0,
+   "draws": 1009,
+   "tris": 78454
+  },
+  "far|game:csm:game:none": {
+   "props": 58,
+   "units": 0,
+   "L1": 0,
+   "L2": 297,
+   "box": 703,
+   "baked": 0,
+   "draws": 1008,
+   "tris": 78374
   }
  }
 }
