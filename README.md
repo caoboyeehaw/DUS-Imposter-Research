@@ -351,6 +351,37 @@ quarter, the gate itself, and 2 and 4 times it):
 - Tried and dropped: alpha to coverage (street light at 4x fell to 51) and a negative mip bias (thin parts up, solid
   ones down).
 
+### Impostors in the sun: shadows at the picture's surface, and the houses' atlas gutter (9 Dec)
+
+The user saw impostor cars and houses that "don't become lighted" next to their models.
+
+- **Self-shadow on the card.** An impostor card passes through the middle of its object, and three looked its shadow
+  up on the card: the half of the object behind the shadow card (its own, facing the sun) went dark. A car seen with
+  the sun behind the camera was 0.65 of its model's brightness. The shadow is now looked up at the picture's surface,
+  along the view ray at the baked depth (`receivedShadowPositionNode`), and the same point's depth is written
+  (`depthNode`, which three also uses for the shadow map, so the caster is the surface too; `?surfdepth=0` the old
+  card depth). With the sun casting: van, bus and truck 0.97-1.01 of the model's brightness on all 8 sides, the car
+  0.98-0.99 on 7 (`town.litPairs(key, el, shadow)` draws the pairs and gives the ratios).
+- **The houses: the lab's default was the game's plain box.** `building: game` is the game's own far level - a grey
+  box past ~350 m - so that is what the town showed by default. The default is now `bakedbox` (the model near, the
+  baked box past its texel gate).
+- **Gutter.** The baked box atlas had a 2 px empty border per face; its coarser mips averaged in the neighbouring
+  tiles - shaded walls into lit ones. Each tile now has an 8 px gutter the face's picture is painted into too
+  (`?gutter=`); the density falls from 4 to 2.9 px a metre (sharp from 482 m).
+
+`town.houseLook()`: the building pixels' mean colour over the model's (L1), inner pixels only, baked shadows on both:
+
+| Pose | Before (2 px border) | Gutter |
+| --- | --- | --- |
+| Low (30 m up) | 0.984 | 0.990, dE 0.30 |
+| RTS (160 m up) | 0.974 | 0.978, dE 0.71 |
+| Far, 5 degrees up | 0.929 | 0.927, dE 1.84 |
+| Far distance, 35 degrees up | | 0.956, dE 1.48 |
+
+The far houses are still 4-7 % darker: partly distance (the coarsest mips) and partly the grazing view, where a
+model's roof shows a sheen a head-on picture cannot hold. Lit live from the baked normals (`?boxlight=relit`) is
+worse (0.81 far).
+
 ### The ground's truth: every grass card, and a bake of it for the far field (9 Dec)
 
 The game's far ground is not the near ground seen from far away. Its grass cards thin out from 0.07 m a pixel and are

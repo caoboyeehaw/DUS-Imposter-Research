@@ -102,14 +102,18 @@ function boxFaces(b, f) {
     }
     return faces;
 }
-/* shelf packing of every face's tile (pad 2 px) into one ATLAS square at d px a metre; null if it does not fit */
+/* shelf packing of every face's tile into one ATLAS square at d px a metre; null if it does not fit. Each tile has a
+   GUTTER px border that the face's picture is painted into too (9 Dec): the coarser mips average over it, and with a
+   2 px empty border they averaged in the neighbouring tiles' faces - shaded walls into lit ones - so far houses read
+   7-10 % darker than their models */
+const GUTTER = +(Q.get("gutter") || 8);
 function pack(all, d) {
     let x = 0, y = 0, row = 0;
     for (const f of all) {
-        const tw = Math.max(4, Math.ceil(f.w * d)) + 4, th = Math.max(4, Math.ceil(f.h * d)) + 4;
+        const tw = Math.max(4, Math.ceil(f.w * d)) + 2 * GUTTER, th = Math.max(4, Math.ceil(f.h * d)) + 2 * GUTTER;
         if (x + tw > ATLAS) { x = 0; y += row; row = 0; }
         if (y + th > ATLAS) return null;
-        f.tile = [x + 2, y + 2, tw - 4, th - 4]; x += tw; row = Math.max(row, th);
+        f.tile = [x + GUTTER, y + GUTTER, tw - 2 * GUTTER, th - 2 * GUTTER]; x += tw; row = Math.max(row, th);
     }
     return y + row;
 }
@@ -183,11 +187,12 @@ async function main() {
         for (let i = 0; i < B.length; i++) {
             const mesh = new THREE.Mesh(g1[i], mat); mesh.frustumCulled = false; bakeScene.add(mesh);
             for (const f of faces[i]) {
-                const D = f.depth + 2; cam.left = -f.w / 2; cam.right = f.w / 2; cam.top = f.h / 2; cam.bottom = -f.h / 2; cam.near = 0.5; cam.far = D + 1.5; cam.updateProjectionMatrix();
+                const D = f.depth + 2, [, , tw0, th0] = f.tile, gx = GUTTER * f.w / tw0, gy = GUTTER * f.h / th0;
+                cam.left = -f.w / 2 - gx; cam.right = f.w / 2 + gx; cam.top = f.h / 2 + gy; cam.bottom = -f.h / 2 - gy; cam.near = 0.5; cam.far = D + 1.5; cam.updateProjectionMatrix();
                 cam.position.copy(f.centre).addScaledVector(f.n, 1);
                 const target = cam.position.clone().sub(f.n); cam.up.copy(f.up); cam.lookAt(target); cam.updateMatrixWorld();
                 uFaceN.value.copy(f.n); uFaceD.value = f.n.dot(f.centre);
-                const [x, y, w, h] = f.tile; rt.viewport.set(x, y, w, h); rt.scissor.set(x, y, w, h); rt.scissorTest = true;
+                const [x, y, w, h] = f.tile, G = GUTTER; rt.viewport.set(x - G, y - G, w + 2 * G, h + 2 * G); rt.scissor.set(x - G, y - G, w + 2 * G, h + 2 * G); rt.scissorTest = true;
                 renderer.setRenderTarget(rt); renderer.render(bakeScene, cam);
             }
             bakeScene.remove(mesh);
@@ -379,9 +384,10 @@ async function main() {
         for (let i = 0; i < B.length; i++) {
             const mesh = new THREE.Mesh(g1[i], litMat); mesh.frustumCulled = false; mesh.receiveShadow = true; litS.add(mesh);
             for (const f of faces[i]) {
-                const D = f.depth + 2; cam.left = -f.w / 2; cam.right = f.w / 2; cam.top = f.h / 2; cam.bottom = -f.h / 2; cam.near = 0.5; cam.far = D + 1.5; cam.updateProjectionMatrix();
+                const D = f.depth + 2, [, , tw0, th0] = f.tile, gx = GUTTER * f.w / tw0, gy = GUTTER * f.h / th0;
+                cam.left = -f.w / 2 - gx; cam.right = f.w / 2 + gx; cam.top = f.h / 2 + gy; cam.bottom = -f.h / 2 - gy; cam.near = 0.5; cam.far = D + 1.5; cam.updateProjectionMatrix();
                 cam.position.copy(f.centre).addScaledVector(f.n, 1); cam.up.copy(f.up); cam.lookAt(cam.position.clone().sub(f.n)); cam.updateMatrixWorld();
-                const [x, y, w, h] = f.tile; rtL.viewport.set(x, y, w, h); rtL.scissor.set(x, y, w, h); rtL.scissorTest = true;
+                const [x, y, w, h] = f.tile, G = GUTTER; rtL.viewport.set(x - G, y - G, w + 2 * G, h + 2 * G); rtL.scissor.set(x - G, y - G, w + 2 * G, h + 2 * G); rtL.scissorTest = true;
                 renderer.setRenderTarget(rtL); renderer.render(litS, cam);
             }
             litS.remove(mesh);
@@ -390,7 +396,7 @@ async function main() {
         rtL.texture.generateMipmaps = true; renderer.setRenderTarget(rtL); renderer.render(new THREE.Scene(), cam);
         renderer.setRenderTarget(null); renderer.autoClear = true; renderer.setClearColor(0x000000, 1);
         const litBox = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, alphaTest: 0.5 }), L = texture(rtL.texture, uv()), A = texture(rtA.texture, uv());
-        litBox.colorNode = L.rgb.div(max(L.a, 0.001)); litBox.opacityNode = A.a.mul(1.6);
+        litBox.colorNode = L.rgb.div(max(L.a, 0.001)); litBox.opacityNode = Q.get("boxalpha") === "0" ? texture(rtA.texture, uv()).level(0).a.mul(1.6) : A.a.mul(1.6);
         BAKED.bm.material = litBox;
         log(`baked box lit once (fixed sun, baked shadow) in ${((performance.now() - t1) / 1000).toFixed(1)} s, +${(ATLAS * ATLAS * 8 * 4 / 3 / 1e6).toFixed(0)} MB`);
     }
@@ -416,7 +422,9 @@ async function main() {
     }
     const METHODS = { building: ["L1", "game", "bakedbox", "bakedbox2", "boxnear", "allbaked", "mapedge"], shadow: ["csm", "near+bake", "bake", "none"],
         prop: ["full", "game", "imp", "impsnap", "none"], unit: ["lod0", "game", "chain", "imp", "none"], grass: ["game", "truth", "baked"] };
-    const state = { building: "game", shadow: "csm", prop: "game", unit: "game", grass: "game" }, stats = {};
+    /* default building method bakedbox (9 Dec, the user: "the imposters for houses look different"): "game" is the game's
+       own far level - a plain grey box past ~350 m - not an impostor */
+    const state = { building: "bakedbox", shadow: "csm", prop: "game", unit: "game", grass: "game" }, stats = {};
     for (const k of Object.keys(state)) if (METHODS[k].includes(Q.get(k))) state[k] = Q.get(k);
     /* a kind's level per instance. props (the game): near model < 0.035 m a pixel, far model to 0.35 (big kinds 0.6), casting
        < 0.18; imp: impostor 3 views + depth < 0.1, nearest view beyond; impsnap: nearest view past the near model.
@@ -499,7 +507,9 @@ async function main() {
     }
     const edgeLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]].map(([a, b]) => new THREE.Vector3(ctr.x + a * MAP_M / 2, 0.4, ctr.z + b * MAP_M / 2))),
         new THREE.LineBasicNodeMaterial({ color: 0xff3030 })); edgeLine.visible = false; scene.add(edgeLine);
-    const POSES = { edge: [[ctr.x, 25, ctr.z + MAP_M / 2 - 30], Math.PI, -0.08], ground: [[ctr.x, 1.7, ctr.z + RAD * 0.95], 0, 0], low: [[ctr.x, 30, ctr.z + RAD * 1.15], 0, -0.12], rts: [[ctr.x, 160, ctr.z + RAD * 1.1], 0, -0.4], far: [[ctr.x, 80, ctr.z + RAD * 2.4], 0, -0.07] };
+    const POSES = { edge: [[ctr.x, 25, ctr.z + MAP_M / 2 - 30], Math.PI, -0.08], ground: [[ctr.x, 1.7, ctr.z + RAD * 0.95], 0, 0], low: [[ctr.x, 30, ctr.z + RAD * 1.15], 0, -0.12], rts: [[ctr.x, 160, ctr.z + RAD * 1.1], 0, -0.4], far: [[ctr.x, 80, ctr.z + RAD * 2.4], 0, -0.07],
+        /* the far pose's distance seen from 35 degrees up (9 Dec: distance or grazing view?) */
+        farhigh: [[ctr.x, RAD * 2.4 * 0.7, ctr.z + RAD * 2.4], 0, -0.61] };
     const fly = flyCamera(camera, renderer.domElement, { speed: 25 });
     const pose = (k) => { const [p, y, pt] = POSES[k]; fly.to(p, y, pt); };
     for (const [id, list] of [["building", METHODS.building], ["shadow", METHODS.shadow], ["prop", METHODS.prop], ["unit", METHODS.unit], ["grass", METHODS.grass], ["pose", Object.keys(POSES)]]) {
@@ -609,6 +619,60 @@ async function main() {
         await fetch("/save?name=props-similarity.json", { method: "POST", body: JSON.stringify({ when: new Date().toISOString(), rows: out }, null, 1) }); log("saved results/props-similarity.json");
         return (window.__propsSweep = out);
     }
+    /* (9 Dec, the user: "cars ... don't become lighted") a kind's near model and its impostor side by side under the town's
+       sun, 8 sides at 30 degrees, at the impostor's gate: a picture strip on the page and per side the impostor's mean
+       luminance over the model's (inside the model's outline) */
+    async function litPairs(key = "car", el = 30, shadow = false) {
+        const k = kinds.find((q) => q.spec.key === key); if (!k) return null;
+        const S = 256, rt = new THREE.RenderTarget(S, S, { depthBuffer: true, samples: 4 });
+        const scam = new THREE.PerspectiveCamera(2 * Math.atan(S / H * Math.tan(FOV / 2 * Math.PI / 180)) * 180 / Math.PI, 1, 0.1, 6000);
+        const lab = new THREE.Scene(); lab.background = scene.background; lab.add(new THREE.HemisphereLight(0xbcd4ff, 0x4a5a3a, 1.1));
+        const ls = new THREE.DirectionalLight(0xffffff, 2.6); ls.position.copy(SUN).multiplyScalar(100); lab.add(ls, ls.target);
+        const near = new THREE.Group(); for (const p of k.models.near) near.add(new THREE.Mesh(p.g, p.mat)); lab.add(near);
+        const imp = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), impostorMaterial(k.I, "three", false)); imp.frustumCulled = false; lab.add(imp);
+        if (shadow) { ls.castShadow = true; const R = k.sphere.radius * 1.5, sc = ls.shadow.camera; sc.left = sc.bottom = -R; sc.right = sc.top = R; sc.near = 1; sc.far = 300;
+            ls.shadow.mapSize.set(1024, 1024); ls.target.position.copy(k.sphere.center); ls.position.copy(SUN).multiplyScalar(100).add(k.sphere.center);
+            near.traverse((o) => { o.castShadow = o.receiveShadow = true; }); imp.castShadow = imp.receiveShadow = true;
+            var fl = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardNodeMaterial({ color: 0x556644 })); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; lab.add(fl); }
+        const grab = async () => { renderer.setRenderTarget(rt); renderer.render(lab, scam); const px = await renderer.readRenderTargetPixelsAsync(rt, 0, 0, S, S); renderer.setRenderTarget(null); return px; };
+        const cv = document.createElement("canvas"); cv.width = S * 8; cv.height = S * 2; const cx = cv.getContext("2d"), rows = [];
+        const d = Math.max(5, k.texM / PXA) * 0.6, c = k.sphere.center, e = el * Math.PI / 180, lum = (p, i) => 0.2126 * p[i] + 0.7152 * p[i + 1] + 0.0722 * p[i + 2];
+        for (let sd = 0; sd < 8; sd++) { const a = sd * Math.PI / 4;
+            scam.position.set(c.x + Math.sin(a) * Math.cos(e) * d, c.y + Math.sin(e) * d, c.z + Math.cos(a) * Math.cos(e) * d); scam.lookAt(c); scam.updateMatrixWorld();
+            /* the outline: the model against the background with the floor away (its shadow on the floor is not the object) */
+            if (shadow) fl.visible = false; near.visible = false; imp.visible = false; const bg = await grab(); near.visible = true; const M = await grab(); if (shadow) fl.visible = true;
+            const A = await grab(); near.visible = false; imp.visible = true; const B = await grab(); imp.visible = false;
+            let la = 0, lb = 0; for (let i = 0; i < S * S * 4; i += 4) if (Math.abs(M[i] - bg[i]) + Math.abs(M[i + 1] - bg[i + 1]) + Math.abs(M[i + 2] - bg[i + 2]) > 12) { la += lum(A, i); lb += lum(B, i); }
+            rows.push({ side: sd * 45, ratio: +(lb / Math.max(1, la)).toFixed(3) });
+            for (const [img, y] of [[A, 0], [B, S]]) { const id = cx.createImageData(S, S); id.data.set(img); cx.putImageData(id, sd * S, y); } }
+        lab.clear(); cv.style.cssText = "position:fixed;left:0;bottom:40px;width:100%;z-index:9;border:2px solid #222"; cv.id = "litPairs";
+        document.getElementById("litPairs")?.remove(); document.body.appendChild(cv); log(`${key} lit (impostor / model luminance by side): ${rows.map((r) => r.ratio).join(" ")}`);
+        return rows;
+    }
+    /* (9 Dec) the houses' colour against L1: per pose, the mean RGB of the building pixels (where the frame differs from the
+       one without buildings) for a method over L1's, and the mean OKLab difference there (x100) */
+    async function houseLook(methods = ["allbaked", "game"], poses = ["low", "rts", "far"]) {
+        busy = true; const keep = { ...state }, out = {}; toMeasure(true);
+        const lab = (r, g, b) => { const f = (c) => (c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; r = f(r); g = f(g); b = f(b);
+            const l = Math.cbrt(0.4122 * r + 0.5363 * g + 0.0514 * b), m = Math.cbrt(0.2119 * r + 0.6807 * g + 0.1074 * b), q = Math.cbrt(0.0883 * r + 0.2817 * g + 0.63 * b);
+            return [0.2105 * l + 0.7936 * m - 0.0041 * q, 1.978 * l - 2.4286 * m + 0.4506 * q, 0.0259 * l + 0.7828 * m - 0.8087 * q]; };
+        try { for (const pk of poses) { setPose(pk); state.prop = "none"; state.unit = "none";
+            const shot = async (b) => { state.building = b; apply(camera); return grab(); };
+            const none = await (async () => { const v = BAKED.bm.visible; state.building = "L1"; apply(camera); for (const x of [L1, L2, BOX, BAKED]) x.bm.visible = false; const p = await grab(); return p; })();
+            const ref = await shot("L1"), row = {};
+            /* inside: the building pixels whose 8 neighbours are building pixels too, so edge pixels (part background) do not count */
+            const isB = new Uint8Array(W * H); for (let p = 0; p < W * H; p++) { const i = p * 4; isB[p] = Math.abs(ref[i] - none[i]) + Math.abs(ref[i + 1] - none[i + 1]) + Math.abs(ref[i + 2] - none[i + 2]) >= 10 ? 1 : 0; }
+            const inner = (p) => { const x = p % W, y = (p / W) | 0; if (x < 1 || y < 1 || x > W - 2 || y > H - 2) return false;
+                for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (!isB[p + dy * W + dx]) return false; return true; };
+            for (const mth of methods) { const img = await shot(mth); let n = 0, sr = [0, 0, 0], si = [0, 0, 0], dE = 0;
+                for (let i = 0; i < W * H * 4; i += 4) { if (!inner(i / 4)) continue;
+                    n++; for (let c = 0; c < 3; c++) { sr[c] += ref[i + c]; si[c] += img[i + c]; }
+                    const a = lab(ref[i], ref[i + 1], ref[i + 2]), b = lab(img[i], img[i + 1], img[i + 2]); dE += Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); }
+                row[mth] = { rgb: sr.map((x, c) => +(si[c] / Math.max(1, x)).toFixed(3)), dE: +(dE / Math.max(1, n) * 100).toFixed(2), px: n }; }
+            out[pk] = row; log(`${pk}: ${JSON.stringify(row)}`); } }
+        finally { Object.assign(state, keep); toMeasure(false); busy = false; }
+        return (window.__houses = out);
+    }
     async function measure(rounds = 5) {
         busy = true; const saved = { ...state, pos: camera.position.clone(), rot: camera.rotation.clone() }, cost = {}, look = {}, counts = {};
         toMeasure(true);
@@ -643,7 +707,7 @@ async function main() {
         im.data.set(px.subarray(0, W * H * 4));   /* WebGPU reads back top row first */
         x.putImageData(im, 0, 0); const blob = await c.convertToBlob({ type: "image/png" }), url = await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); });
         await fetch("/save?name=" + name + ".png", { method: "POST", body: url }); } finally { toMeasure(false); busy = false; } }
-    window.__t = { groundCompare, sweepProps, measure, state, apply, camera, pose, stats, renderer, scene, diff, shot, kinds, ctr, rep };
+    window.__t = { houseLook, litPairs, groundCompare, sweepProps, measure, state, apply, camera, pose, stats, renderer, scene, diff, shot, kinds, ctr, rep };
     log("ready - press Measure");
 }
 

@@ -21,7 +21,7 @@
      jump %        share of the tree's pixels that flip (luminance up then down by > 8) between three 0.5 degree steps,
                    minus LOD0's own share: how much the picture jumps while the camera turns */
 import * as THREE from "three";
-import { Fn, uniform, texture, vec2, vec3, vec4, float, positionGeometry, cameraPosition, modelWorldMatrixInverse,
+import { Fn, uniform, texture, vec2, vec3, vec4, float, positionGeometry, cameraPosition, modelWorldMatrixInverse, modelWorldMatrix, cameraProjectionMatrix, cameraViewMatrix,
     normalize, cross, dot, abs, max, min, floor, clamp, select, mix, attribute, positionWorld, positionLocal,
     transformNormalToView, step, smoothstep, pow, textureLoad, ivec2, int, cos, sin, length, sign } from "three/tsl";
 /* (8 Dec, the user: "spawn like 1,000 trees") ?trees=<n> (default 1024): a side x side square over the same ground (the
@@ -212,6 +212,8 @@ async function florasynthImpostor(url) {
    the card and normals turned back (quad cards only) */
 /* yaw: a turn about up per instance (a float node), or a whole rotation { toL, toW } (world to the baked frame and back:
    a rigged weapon's matrix, read from the same instance data the mesh draws with) */
+/* ?surfdepth=0: the card's own depth (the plane through the middle), as before 9 Dec */
+const SURFACE_DEPTH = new URLSearchParams(location.search).get("surfdepth") !== "0";
 function impostorMaterial(I, mode, ao, shape = "quad", inst = null, yaw = null) {
     const rot = yaw && yaw.toL ? yaw : null, yc = yaw && !rot ? cos(yaw) : null, ys = yaw && !rot ? sin(yaw) : null;
     const toL = (d) => (rot ? rot.toL(d) : yaw ? vec3(d.x.mul(yc).sub(d.z.mul(ys)), d.y, d.x.mul(ys).add(d.z.mul(yc))) : d);
@@ -262,12 +264,12 @@ function impostorMaterial(I, mode, ao, shape = "quad", inst = null, yaw = null) 
         /* (ao) the crown's own shade: a texel seen deep in the crown (baked depth toward the viewer below the crown's front)
            darker, down to 0.55 */
         const occ = ao ? mix(float(0.55), float(1), smoothstep(0.3, 0.75, nt.a)) : float(1);
-        return { col: c.rgb.mul(occ), a: c.a.mul(inside), n: r.mul(nn.x).add(u.mul(nn.y)).add(v.mul(nn.z)) };
+        return { col: c.rgb.mul(occ), a: c.a.mul(inside), n: r.mul(nn.x).add(u.mul(nn.y)).add(v.mul(nn.z)), d: nt.a };
     };
-    let col, a, n;
+    let col, a, n, dep;
     if (mode === "snap") {
         const s = sample(best, false);
-        col = s.col; a = s.a; n = s.n;
+        col = s.col; a = s.a; n = s.n; dep = s.d;
     } else {
         if (mode === "two4") {
             /* the game's blend2: the two larger of the three weights, each to the 4th power (the smallest dropped) */
@@ -278,8 +280,16 @@ function impostorMaterial(I, mode, ao, shape = "quad", inst = null, yaw = null) 
         const px = mode !== "fs", A = sample(cA, px), B = sample(cB, px), C = sample(cC, px);
         const ka = wA.mul(A.a), kb = wB.mul(B.a), kc = wC.mul(C.a), ks = max(ka.add(kb).add(kc), 1e-5);
         col = A.col.mul(ka).add(B.col.mul(kb)).add(C.col.mul(kc)).div(ks); a = wA.mul(A.a).add(wB.mul(B.a)).add(wC.mul(C.a));
-        n = A.n.mul(ka).add(B.n.mul(kb)).add(C.n.mul(kc));
+        n = A.n.mul(ka).add(B.n.mul(kb)).add(C.n.mul(kc)); dep = A.d.mul(ka).add(B.d.mul(kb)).add(C.d.mul(kc)).div(ks);
     }
+    /* (9 Dec, the user: impostor cars and houses "don't become lighted") the shadow is looked up where the picture's surface
+       is - along the view ray at the baked depth - not on the card: on the card plane, through the middle of the object,
+       half the object sat behind its own shadow card and went dark (car seen with the sun behind the camera: 0.65 of the
+       model's brightness). The same point's depth is written, in the shadow pass too (three takes the shadow depth from
+       depthNode), so the caster is the picture's surface and not a plane through the middle */
+    const tS = dot(uC.add(v0.mul(dep.sub(0.5).mul(uRad.mul(2)))).sub(cam), v0).div(dot(ray, v0));
+    const surfW = modelWorldMatrix.mul(vec4(camW.add(positionLocal.sub(camW).mul(tS)), 1)).xyz, clipS = cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(surfW, 1)));
+    m.receivedShadowPositionNode = surfW; if (SURFACE_DEPTH) m.depthNode = clipS.z.div(clipS.w);
     /* (three takes a shadow's cut-out from maskShadowNode, not from opacityNode / alphaTest) */
     m.maskShadowNode = a.greaterThan(0.5);
     m.colorNode = col; m.opacityNode = a; m.normalNode = transformNormalToView(normalize(toW(n))).normalize();
