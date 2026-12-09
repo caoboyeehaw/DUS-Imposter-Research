@@ -2,44 +2,78 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tree Test - impostor methods</title>
-<!-- (mr-trees, 8 Dec 2026) One Florasynth tree (fl_plane LOD0) and five octahedral-impostor methods side by side, the
-     camera turning slowly round it. "Measure" runs a full 360 and fills the table: GPU time, memory, similarity to
-     LOD0, and how much each picture jumps while the camera turns. Address parameters: auto=1 (measure on load),
-     dist (metres), el (degrees), secs (seconds per turn). -->
+<title>DUS rendering lab</title>
+<!-- (8 Dec 2026) The lab's front page: one world per element type of the game, and all of them together. Every world
+     has the same free camera (fly.js) and its own Measure button. -->
 <style>
-  html, body { margin: 0; background: #0f1013; color: #ddd; font: 13px system-ui, sans-serif; }
-  #top { display: flex; gap: 14px; align-items: center; padding: 6px 10px; }
-  button { background: #2a3550; color: #fff; border: 0; padding: 6px 12px; border-radius: 4px; cursor: pointer; }
-  button:disabled { opacity: 0.5; }
-  #view { position: relative; }
-  .lab { position: absolute; color: #fff; font: bold 13px system-ui; text-shadow: 0 0 3px #000, 0 0 3px #000; pointer-events: none; }
-  .met { position: absolute; transform: translateY(-100%); color: #fff; font: 11px Consolas, monospace; line-height: 1.35; background: rgba(0,0,0,0.55); padding: 3px 6px; border-radius: 3px; pointer-events: none; max-width: 388px; }
-  .lab small { display: block; font-weight: normal; color: #cfd6e4; }
-  table { border-collapse: collapse; margin: 8px 10px; font: 12px Consolas, monospace; }
-  th, td { border: 1px solid #333; padding: 3px 8px; text-align: right; }
-  th { background: #1b1f28; color: #9db6e0; }
-  td:first-child, th:first-child { text-align: left; }
-  #log { padding: 4px 10px; font: 12px Consolas, monospace; color: #a1a1aa; white-space: pre; }
-  #notes { padding: 0 10px 10px; color: #a1a1aa; max-width: 1200px; line-height: 1.45; }
+  html, body { margin: 0; background: #0f1013; color: #ddd; font: 14px system-ui, sans-serif; }
+  main { max-width: 1180px; margin: 0 auto; padding: 22px 20px 40px; }
+  h1 { font-size: 22px; margin: 0 0 4px; color: #fff; }
+  p.sub { margin: 0 0 18px; color: #a1a1aa; line-height: 1.5; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: #8b93a7; margin: 26px 0 10px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  a.card { display: block; background: #181b22; border: 1px solid #262b36; border-radius: 8px; padding: 14px 16px; color: inherit; text-decoration: none; }
+  a.card:hover { border-color: #4f6fae; background: #1c2130; }
+  a.card b { display: block; color: #fff; font-size: 15px; margin-bottom: 6px; }
+  a.card span { display: block; color: #a1a1aa; line-height: 1.45; font-size: 13px; }
+  a.card em { display: block; margin-top: 8px; font-style: normal; font-size: 12px; color: #7f8aa3; }
+  a.card.all { border-color: #3d5a8c; background: #17203a; }
+  a.card.off { opacity: 0.55; }
+  a.card .need { color: #d9a24a; }
+  .keys { color: #8b93a7; font-size: 13px; line-height: 1.6; background: #15181f; border-radius: 6px; padding: 10px 14px; }
+  kbd { background: #262b36; border-radius: 3px; padding: 1px 5px; font: 12px Consolas, monospace; color: #ddd; }
 </style>
-<script type="importmap">
-{ "imports": {
-  "three": "/vendor/three/build/three.webgpu.js",
-  "three/webgpu": "/vendor/three/build/three.webgpu.js",
-  "three/tsl": "/vendor/three/build/three.tsl.js",
-  "three/addons/": "/vendor/three/examples/jsm/"
-} }
-</script>
 </head>
 <body>
-<div id="top"><b>Tree Test</b><a href="findings.html" style="color:#84b9f3">Findings (all results)</a><button id="measure" disabled>Measure (full 360)</button><button id="pause">Pause turn</button><button id="wire">Triangles: off</button><select id="shape"><option value="quad">Card: square (game)</option><option value="strips">Card: strips</option><option value="star">Card: star</option></select><button id="mcards" disabled>Measure card shapes</button><span style="color:#888">middle-drag: look around &middot; wheel: zoom</span><span id="state"></span></div>
-<div id="view"></div>
-<table id="table"></table>
-<table id="cards"></table>
-<div id="cardchart"></div>
-<div id="notes"></div>
-<div id="log"></div>
-<script type="module" src="./app.js"></script>
+<main>
+<h1>DUS rendering lab</h1>
+<p class="sub">Each element type of Dusk Unto Shadows in a world of its own, drawn the game's way beside the alternatives,
+with a Measure button that times each method on the GPU and compares its look. The last card puts everything in one world.</p>
+
+<h2>Everything</h2>
+<div class="grid">
+  <a class="card all" href="/town/?layers=all&pose=low&shadow=near%2Bbake"><b>Everything together</b>
+    <span>1,000 buildings, 700 trees, 2,500 shrubs, grass, props and JLTVs in one town, with the live 150 m + baked sun shadow.</span>
+    <em>town/?layers=all</em></a>
+  <a class="card all" href="/town/?layers=all&pose=rts&shadow=near%2Bbake"><b>Everything, RTS camera</b>
+    <span>The same world from the battle camera's height, shadow on the fixed bands.</span>
+    <em>town/?layers=all&amp;pose=rts</em></a>
+</div>
+
+<h2>One element type at a time</h2>
+<div class="grid">
+  <a class="card" href="/tree.html"><b>One tree</b>
+    <span>A tree and five octahedral-impostor methods side by side, the camera turning round it.</span><em>tree.html</em></a>
+  <a class="card" href="/lod-chain/"><b>Forest and LOD chains</b>
+    <span>1,024 trees; each tree takes its level by distance. The chains compared, tier colours on demand.</span><em>lod-chain/</em></a>
+  <a class="card" href="/town/?layers=trees&pose=low"><b>Trees in the town</b>
+    <span>The chosen chain (LOD0 20 m, LOD1 100 m, impostor 250 m, nearest view past it) on its own.</span><em>town/?layers=trees</em></a>
+  <a class="card" href="/foliage/"><b>Grass and shrubs</b>
+    <span>The game's grass patch walk and shrub levels beside clump impostors and shrub impostors.</span><em>foliage/</em></a>
+  <a class="card" href="/town/?layers=buildings&pose=low"><b>Buildings</b>
+    <span>1,000 houses from the game's Bakhmut map: L1, L2, plain boxes, baked boxes.</span><em>town/?layers=buildings</em></a>
+  <a class="card" data-need="props" href="/town/?layers=props&pose=low"><b>Props</b>
+    <span>1,950 props of 12 kinds: near / far models, impostors, the cast rule.</span><em>town/?layers=props</em></a>
+  <a class="card" data-need="jltv" href="/town/?layers=units&pose=low"><b>Vehicles (JLTV)</b>
+    <span>40 JLTVs: LOD0 / LOD1 / LOD2 by the game's 20 px rule, or an impostor.</span><em>town/?layers=units</em></a>
+  <a class="card" href="/town/?layers=buildings,trees&pose=rts&shadow=near%2Bbake"><b>Shadows</b>
+    <span>Cascades against the live 150 m map + the baked shadow past it (switch in the page).</span><em>town/?layers=buildings,trees&amp;shadow=near+bake</em></a>
+  <a class="card" href="/findings.html"><b>Findings</b>
+    <span>The tree results in one page: game, look, close range, sun, card shapes.</span><em>findings.html</em></a>
+</div>
+
+<h2>Camera (every world)</h2>
+<div class="keys">
+  <kbd>drag</kbd> look &nbsp; <kbd>W</kbd><kbd>S</kbd> fly along the view (look down and press W to go lower) &nbsp; <kbd>A</kbd><kbd>D</kbd> sideways
+  &nbsp; <kbd>Space</kbd>/<kbd>E</kbd> up, <kbd>Q</kbd>/<kbd>C</kbd> down &nbsp; <kbd>Shift</kbd> x5 &nbsp; <kbd>Alt</kbd> x0.2
+  &nbsp; <kbd>wheel</kbd> base speed &nbsp; <kbd>G</kbd> level walk on / off &nbsp; the <b>pose</b> list jumps to a fixed view.
+</div>
+</main>
+<script>
+/* the props and the JLTV are the game's own models, kept out of the repository (local/): mark their worlds when absent */
+for (const [need, url] of [["props", "/local/props/car.glb"], ["jltv", "/local/jltv/LOD0.glb"]])
+    fetch(url, { method: "HEAD" }).then((r) => r.ok, () => false).then((ok) => { if (ok) return;
+        for (const a of document.querySelectorAll(`[data-need="${need}"]`)) { a.classList.add("off"); a.querySelector("span").insertAdjacentHTML("beforeend", ' <span class="need">Needs the game\'s models in local/ (not in this repository).</span>'); } });
+</script>
 </body>
 </html>

@@ -256,14 +256,20 @@ npm start            # http://127.0.0.1:8875/
 
 | Page | What it does |
 |---|---|
-| `/` | The lab: one tree and the impostor variants side by side, with look, colour error, silhouette, shadow and GPU cost |
-| `/lod-chain/` | A 32 x 32 forest with the two LOD chains. Press **T** to toggle between them; **WASD** to move, Q/E to go down/up, Shift to go faster, drag to look; the cursor shows each tree's distance and tier; **Measure** times every chain |
+| `/` | The hub: a card per element type (tree, forest, grass and shrubs, buildings, props, vehicles, shadows) that opens its own world, and one world with everything together |
+| `/tree.html` | One tree and the impostor variants side by side, with look, colour error, silhouette, shadow and GPU cost |
+| `/lod-chain/` | A 32 x 32 forest with the two LOD chains. Press **T** to toggle between them; the cursor shows each tree's distance and tier; **Measure** times every chain |
 | `/lod-chain/similarity.html` | The distance sweep (table 1) and the per-kind cost (table 2), saved to `results/` |
 | `/foliage/` | Grass and shrubs: the game's method against impostor options (pick with the drop-downs; **Measure** times and scores them all) |
-| `/town/` | 1,000 game buildings: building levels and baked boxes, cascaded against near + baked shadows (drop-downs; **Measure**) |
+| `/town/` | 1,000 game buildings: building levels and baked boxes, cascaded against near + baked shadows (drop-downs; **Measure**). `?layers=` picks what the world holds: `buildings`, `props`, `units`, `trees`, `shrubs`, `grass` (comma list) or `all`; `?pose=`, `?building=`, `?shadow=`, `?prop=`, `?unit=` set the starting view and methods |
 | `/findings.html` | The full write-up with charts, including the in-game numbers |
 
 `window.__ab()` on `/lod-chain/` runs the interleaved Huang / Claude timing.
+
+**The camera** (`fly.js`, the same in every world): drag to look; **W / S** fly along the view, so looking down and
+pressing W lowers the camera; **A / D** sideways; **Space / E** up, **Q / C** down; **Shift** x5, **Alt** x0.2; the
+**wheel** sets the base speed; **G** switches to level walk (W / S keep the height). The pose list still jumps to a
+fixed view.
 
 **The tree.** By default the pages draw a procedural broadleaf generated in `tree-source.js` (LOD0 and LOD1, no
 outside assets), so your numbers will differ from the tables above. To use your own tree, add
@@ -280,6 +286,8 @@ redistribution.
 - `foliage/foliage.js`: the grass (the game's patch walk and card shader, kept-card blocks, clump impostors) and the
   shrubs (three mesh levels, instanced impostors)
 - `town/town.js`: the town (the game's building levels, the baked box atlas, the baked sun shadow and the near live map)
+- `index.html`: the hub; `fly.js`: the free camera every world uses
+- `foliage/cover.js`: the grass cards, shrub mesh levels and instanced impostor cards (the foliage page and the town)
 - `town/kinds.js`: props and vehicles (GLB and the game's `.btx` textures, near / far levels, turned impostors)
 - `assets/town-bakhmut.bin`: the 1,000 buildings (see `assets/README.md` for its licence)
 - `tree-source.js`: the procedural tree and shrub

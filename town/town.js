@@ -27,11 +27,19 @@ import { Fn, texture, vec2, vec3, vec4, float, uniform, uv, normalize, transform
     cameraPosition, distance, smoothstep, mix, step, max, If } from "three/tsl";
 import { CSMShadowNode } from "three/addons/csm/CSMShadowNode.js";
 import { makeKind } from "./kinds.js";
+import { bake, gltfTree } from "../app.js";
+import { loadTree, proceduralShrub } from "../tree-source.js";
+import { P as PATCH, CAP as PATCH_CAP, tuftTexture, grassDraw, impostorDraw, shrubMeshDraw } from "../foliage/cover.js";
+import { flyCamera } from "../fly.js";
 
 const $ = (id) => document.getElementById(id), logEl = $("log");
 const log = (s) => { logEl.textContent += s + "\n"; logEl.scrollTop = 1e9; console.log(s); };
 const Q = new URLSearchParams(location.search);
 const FOV = 42, W = 1920, H = 1080, PXA = 2 * Math.tan(FOV / 2 * Math.PI / 180) / H;   /* metres per pixel at 1 m */
+/* ?layers=buildings,props,units,trees,shrubs,grass (or all): what the world holds; the hub (/) links each one alone and all
+   together */
+const LAYER_ALL = ["buildings", "props", "units", "trees", "shrubs", "grass"];
+const LAYERS = new Set((Q.get("layers") === "all" ? LAYER_ALL : (Q.get("layers") || "buildings,props,units").split(",")).filter((k) => LAYER_ALL.includes(k)));
 const MPP = [0.35, 0.6, 2.0, 5.0], DENS = +(Q.get("dens") || 4), ATLAS = 4096, NEAR_SHADOW = +(Q.get("near") || 150);
 const SUN = (() => { const a = 60 * Math.PI / 180, e = 45 * Math.PI / 180; return new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)); })();
 const lin = (c) => { const s = c / 255; return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; };
@@ -195,20 +203,53 @@ async function main() {
         if (clear(x, z, m)) out.push({ x, z, yaw: rnd() * Math.PI * 2 }); } return out; };
     const PROPS = { car: 160, sedan: 160, suv: 120, pickup: 120, van: 80, truck: 60, bus: 20, bus_stop: 40, street_light: 500, fence_mesh: 600, power_pylon: 30, iso20: 60 };
     const BIG = new Set(["truck", "bus", "power_pylon", "iso20"]), kinds = [];
-    for (const [key, n] of Object.entries(PROPS)) {
+    for (const [key, n] of Object.entries(LAYERS.has("props") ? PROPS : {})) {
         const k = await makeKind(renderer, scene, { key, near: `../local/props/${key}.glb`, far: `../local/props/${key}_far.glb`, map: `../local/props/${key}.btx` }, n, log);
         if (k) kinds.push(Object.assign(k, { list: place(n, 1.5 + k.sphere.radius * 0.3), limit: BIG.has(key) ? MPP[1] : MPP[0], unit: false }));
     }
     /* the JLTV (units: dynamic, so never baked): 40 at clear spots (4 m from any building) */
-    { const k = await makeKind(renderer, scene, { key: "jltv", near: "../local/jltv/LOD0.glb", mid: "../local/jltv/LOD1.glb", far: "../local/jltv/LOD2.glb" }, 40, log);
+    if (LAYERS.has("units")) { const k = await makeKind(renderer, scene, { key: "jltv", near: "../local/jltv/LOD0.glb", mid: "../local/jltv/LOD1.glb", far: "../local/jltv/LOD2.glb" }, 40, log);
       if (k) kinds.push(Object.assign(k, { list: place(40, 4), limit: 5, unit: true })); }
-    log(kinds.length ? `${kinds.length} kinds, ${kinds.reduce((s, k) => s + k.list.length, 0)} placed` : "no local/ models: the town has no props or vehicles");
+    if (LAYERS.has("props") || LAYERS.has("units")) log(kinds.length ? `${kinds.length} kinds, ${kinds.reduce((s, k) => s + k.list.length, 0)} placed` : "no local/ models: the town has no props or vehicles");
+
+    /* ---- trees, shrubs, grass: the lab's procedural tree and shrub (tree-source.js), placed clear of the buildings ----
+       trees: the Claude chain (LOD0 < 20 m, LOD1 < 100 m, 8x8 256 px 3-view impostor < 250 m, 8x8 128 px nearest view
+       beyond); shrubs: the game's levels by height on screen (full >= 24 px, mid >= 7, far >= 2, none below); grass: the
+       game's patch walk (8 m patches, the share of 440 cards falling from 0.07 to 0.22 m a pixel), not on a building */
+    const cover = { trees: null, shrubs: null, grass: null, bake: [] }, rndS = (a, b) => a + rnd() * (b - a);
+    if (LAYERS.has("trees")) {
+        const t0 = await loadTree(0, gltfTree), t1 = await loadTree(1, gltfTree), n = 700, c = t0.sphere.center, list = [];
+        for (const p of place(n, 4)) { const sc = rndS(0.85, 1.15); list.push({ x: p.x, z: p.z, s: sc, r: t0.sphere.radius * sc, y: (c.y - t0.minY) * sc, at: [p.x - c.x * sc, -t0.minY * sc, p.z - c.z * sc, sc] }); }
+        const I256 = await bake(renderer, t0, 8, 256, 2), I128 = await bake(renderer, t0, 8, 128, 2);
+        const d = { lod0: shrubMeshDraw(t0, n), lod1: shrubMeshDraw(t1, n), three: impostorDraw(I256, "three", n, true), snap: impostorDraw(I128, "snap", n, true) };
+        for (const x of Object.values(d)) scene.add(x.mesh);
+        const b = shrubMeshDraw(t1, n); b.set(list.map((p) => p.at)); cover.bake.push(b.mesh);
+        cover.trees = { list, d };
+        log(`trees: ${list.length}, ${Math.round(t0.tris)} / ${Math.round(t1.tris)} triangles, impostors 8x8 256 and 128 px`);
+    }
+    if (LAYERS.has("shrubs")) {
+        const sh = [0, 1, 2].map((l) => proceduralShrub(l)), list = place(2500, 1).map((p) => ({ x: p.x, z: p.z, s: rndS(0.8, 1.25) }));
+        const d = { lod0: shrubMeshDraw(sh[0], list.length), lod1: shrubMeshDraw(sh[1], list.length), lod2: shrubMeshDraw(sh[2], list.length) };
+        for (const x of Object.values(d)) scene.add(x.mesh);
+        const b = shrubMeshDraw(sh[1], list.length); b.set(list.map((p) => [p.x, 0, p.z, p.s])); cover.bake.push(b.mesh);
+        cover.shrubs = { list, d, h: sh[0].h };
+        log(`shrubs: ${list.length}, ${sh.map((m) => Math.round(m.tris)).join(" / ")} triangles`);
+    }
+    if (LAYERS.has("grass")) {
+        const d = grassDraw(tuftTexture(), false), blocked = new Set(), i0 = Math.floor((box3.min.x - 60) / PATCH), i1 = Math.floor((box3.max.x + 60) / PATCH),
+            j0 = Math.floor((box3.min.z - 60) / PATCH), j1 = Math.floor((box3.max.z + 60) / PATCH);
+        for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) if (!clear((i + 0.5) * PATCH, (j + 0.5) * PATCH, 0)) blocked.add(i * 4096 + j);
+        scene.add(d.mesh); cover.grass = { d, blocked, i0, i1, j0, j1 };
+        log(`grass: ${(i1 - i0 + 1) * (j1 - j0 + 1) - blocked.size} patches of ${PATCH} m (${blocked.size} under buildings left out)`);
+    }
+    const coverDraws = [cover.trees, cover.shrubs].filter(Boolean).flatMap((c) => Object.values(c.d)).concat(cover.grass ? [cover.grass.d] : []);
 
     /* ---- the baked sun shadow: every building's L1 and every prop (not the units) drawn once into an 8192 px depth map along the sun ---- */
     const bakeS = new THREE.Scene(), gAll = new THREE.BufferGeometry();
-    { const parts = [town.lods[0].pos, ...kinds.filter((k) => !k.unit).flatMap((k) => k.world(k.list))], n = parts.reduce((s, a) => s + a.length, 0), all = new Float32Array(n); let o = 0;
+    { const parts = [...(LAYERS.has("buildings") ? [town.lods[0].pos] : []), ...kinds.filter((k) => !k.unit).flatMap((k) => k.world(k.list))], n = parts.reduce((s, a) => s + a.length, 0), all = new Float32Array(n); let o = 0;
       for (const a of parts) { all.set(a, o); o += a.length; } gAll.setAttribute("position", new THREE.BufferAttribute(all, 3)); }
     const dm = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }); const shell = new THREE.Mesh(gAll, dm); shell.frustumCulled = false; bakeS.add(shell);
+    for (const m of cover.bake) bakeS.add(m);
     const SR = RAD * 1.15 + 40, scam = new THREE.OrthographicCamera(-SR, SR, SR, -SR, 1, 3000);
     scam.position.copy(ctr).addScaledVector(SUN, 1200); scam.up.set(0, 1, 0); scam.lookAt(ctr); scam.updateMatrixWorld();
     /* ?taps=9: 3 x 3 plain reads of a 32-bit map; default: ONE hardware compare read (2 x 2 filtered) of a 16-bit map */
@@ -238,7 +279,8 @@ async function main() {
         return r;
     });
     const kindMats = [...new Set(kinds.flatMap((k) => [k.near, k.mid, k.far, k.three, k.snap].filter(Boolean).flatMap((l) => l.meshes.map((m) => m.material))))];
-    for (const m of [L1.bm.material, L2.bm.material, BOX.bm.material, bakedMat, ground.material, ...kindMats]) m.receivedShadowNode = received;
+    const coverMats = coverDraws.flatMap((x) => (x.mesh.isGroup ? x.mesh.children : [x.mesh]).map((m) => m.material));
+    for (const m of [L1.bm.material, L2.bm.material, BOX.bm.material, bakedMat, ground.material, ...kindMats, ...coverMats]) m.receivedShadowNode = received;
 
     /* ---- the camera, the methods, the selection ---- */
     const camera = new THREE.PerspectiveCamera(FOV, innerWidth / innerHeight, 0.5, 8000);
@@ -251,7 +293,7 @@ async function main() {
     const follow = (cam) => { sunNear.target.position.set(cam.position.x, 0, cam.position.z); sunNear.position.copy(sunNear.target.position).addScaledVector(SUN, 1200); sunNear.target.updateMatrixWorld(); sunNear.updateMatrixWorld(); };
     /* per method: which sun, whether the buildings cast into its map, the crossfade mode */
     const SHADOWS = { csm: [sunCsm, true, 0], "near+bake": [sunNear, true, 1], bake: [sunNear, false, 2], none: [sunNear, false, -1] };
-    const casters = () => [...[L1, L2, BOX, BAKED].map((x) => x.bm), ...kinds.filter((k) => !k.unit).flatMap((k) => [k.near, k.mid, k.far, k.three, k.snap].filter(Boolean).flatMap((l) => l.meshes.filter((m, i) => i < l.meshes.length / 2)))];
+    const casters = () => [...[L1, L2, BOX, BAKED].map((x) => x.bm), ...[cover.trees, cover.shrubs].filter(Boolean).flatMap((c) => Object.values(c.d)).flatMap((x) => (x.mesh.isGroup ? x.mesh.children : [x.mesh])), ...kinds.filter((k) => !k.unit).flatMap((k) => [k.near, k.mid, k.far, k.three, k.snap].filter(Boolean).flatMap((l) => l.meshes.filter((m, i) => i < l.meshes.length / 2)))];
     let shadowNow = null;
     function useShadow(k) {
         if (shadowNow === k) return; shadowNow = k; const [light, cast, mode] = SHADOWS[k];
@@ -262,6 +304,7 @@ async function main() {
     const METHODS = { building: ["L1", "game", "bakedbox", "bakedbox2", "boxnear", "allbaked"], shadow: ["csm", "near+bake", "bake", "none"],
         prop: ["full", "game", "imp", "impsnap", "none"], unit: ["lod0", "game", "chain", "imp", "none"] };
     const state = { building: "game", shadow: "csm", prop: "game", unit: "game" }, stats = {};
+    for (const k of Object.keys(state)) if (METHODS[k].includes(Q.get(k))) state[k] = Q.get(k);
     /* a kind's level per instance. props (the game): near model < 0.035 m a pixel, far model to 0.35 (big kinds 0.6), casting
        < 0.18; imp: impostor 3 views + depth < 0.1, nearest view beyond; impsnap: nearest view past the near model.
        units (UnitLevelOfDetail.ts ULOD): the near model while the bounding radius is >= 20 px, the far model (LOD2) below,
@@ -284,11 +327,37 @@ async function main() {
             stats[k.unit ? "units" : "props"] = (k.unit ? 0 : stats.props || 0) + n;
         }
     }
-    const frustum = new THREE.Frustum(), m4 = new THREE.Matrix4(), sph = new THREE.Sphere();
+    const frustum = new THREE.Frustum(), m4 = new THREE.Matrix4(), sph = new THREE.Sphere(), pbox = new THREE.Box3();
+    const LIM = [0.07, 0.22], REACH = LIM[1] / PXA;
+    function applyCover(cam) {
+        const cx = cam.position.x, cy = cam.position.y, cz = cam.position.z;
+        if (cover.trees) { const L = { lod0: [], lod1: [], three: [], snap: [] };
+            for (const t of cover.trees.list) { sph.center.set(t.x, t.y, t.z); sph.radius = t.r; if (!frustum.intersectsSphere(sph)) continue;
+                const d = cam.position.distanceTo(sph.center); L[d < 20 ? "lod0" : d < 100 ? "lod1" : d < 250 ? "three" : "snap"].push(t.at); }
+            stats.trees = Object.entries(L).map(([k, l]) => { cover.trees.d[k].set(l); cover.trees.d[k].mesh.visible = l.length > 0; return l.length; }); }
+        if (cover.shrubs) { const L = { lod0: [], lod1: [], lod2: [] }, H0 = cover.shrubs.h;
+            for (const s of cover.shrubs.list) { const h = H0 * s.s, d = Math.hypot(s.x - cx, h * 0.5 - cy, s.z - cz), px = h / Math.max(0.001, d) / PXA;
+                if (px < 2) continue; sph.center.set(s.x, h * 0.5, s.z); sph.radius = h * 0.75; if (!frustum.intersectsSphere(sph)) continue;
+                L[px >= 24 ? "lod0" : px >= 7 ? "lod1" : "lod2"].push([s.x, 0, s.z, s.s]); }
+            stats.shrubs = Object.entries(L).map(([k, l]) => { cover.shrubs.d[k].set(l); cover.shrubs.d[k].mesh.visible = l.length > 0; return l.length; }); }
+        if (cover.grass) { const G = cover.grass, list = [];
+            for (let i = Math.max(G.i0, Math.floor((cx - REACH) / PATCH)); i <= Math.min(G.i1, Math.floor((cx + REACH) / PATCH)); i++)
+                for (let j = Math.max(G.j0, Math.floor((cz - REACH) / PATCH)); j <= Math.min(G.j1, Math.floor((cz + REACH) / PATCH)); j++) {
+                    if (G.blocked.has(i * 4096 + j)) continue;
+                    const x0 = i * PATCH, z0 = j * PATCH, dx = Math.max(x0 - cx, 0, cx - x0 - PATCH), dz = Math.max(z0 - cz, 0, cz - z0 - PATCH), d2 = dx * dx + dz * dz + cy * cy;
+                    if (d2 > REACH * REACH) continue;
+                    const mpp = Math.max(1, Math.sqrt(d2)) * PXA, share = mpp <= LIM[0] ? 1 : Math.max(0, 1 - (mpp - LIM[0]) / (LIM[1] - LIM[0]));
+                    if (share <= 0.02) continue;
+                    pbox.min.set(x0 - 3, 0, z0 - 3); pbox.max.set(x0 + PATCH + 3, 2, z0 + PATCH + 3); if (!frustum.intersectsBox(pbox)) continue;
+                    list.push({ x0, z0, share, key: (i + 512) + (j + 512) * 1024, d2 });
+                }
+            list.sort((a, b) => a.d2 - b.d2); list.length = Math.min(list.length, PATCH_CAP);
+            stats.grass = list.length; G.d.set(list); G.d.mesh.visible = list.length > 0; }
+    }
     function apply(cam) {
         cam.updateMatrixWorld(); frustum.setFromProjectionMatrix(m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
         const s1 = [], s2 = [], sb = [], sk = [], m = state.building, cut = m === "boxnear" ? 0.15 : m === "allbaked" ? 0 : MPP[0];
-        for (let i = 0; i < B.length; i++) {
+        for (let i = 0; i < (LAYERS.has("buildings") ? B.length : 0); i++) {
             const b = B[i], f = frames[i], r = 0.5 * Math.hypot(f.u1 - f.u0, f.v1 - f.v0, f.y1);
             sph.center.set(b.cx, f.y1 / 2, b.cz); sph.radius = r; if (!frustum.intersectsSphere(sph)) continue;
             const mpp = Math.max(1, cam.position.distanceTo(sph.center) - r) * PXA;
@@ -297,40 +366,34 @@ async function main() {
             else if ((m === "game" || m === "bakedbox2") && mpp < MPP[1] && g2[i]) s2[i] = 1;
             else if (mpp < MPP[2] || (mpp < MPP[3] && (f.y1 >= 12 || (f.u1 - f.u0) * (f.v1 - f.v0) >= 250))) (m === "game" ? sb : sk)[i] = 1;
         }
-        follow(cam); stats.props = 0; applyKinds(cam);
+        follow(cam); stats.props = 0; applyKinds(cam); applyCover(cam);
         stats.L1 = L1.set(s1); stats.L2 = L2.set(s2); stats.box = BOX.set(sb); stats.baked = BAKED.set(sk);
         useShadow(state.shadow);
     }
     const POSES = { ground: [[ctr.x, 1.7, ctr.z + RAD * 0.95], 0, 0], low: [[ctr.x, 30, ctr.z + RAD * 1.15], 0, -0.12], rts: [[ctr.x, 160, ctr.z + RAD * 1.1], 0, -0.4], far: [[ctr.x, 80, ctr.z + RAD * 2.4], 0, -0.07] };
-    let yaw = 0, pitch = 0;
-    const pose = (k) => { const [p, y, pt] = POSES[k]; camera.position.set(...p); yaw = y; pitch = pt; };
+    const fly = flyCamera(camera, renderer.domElement, { speed: 25 });
+    const pose = (k) => { const [p, y, pt] = POSES[k]; fly.to(p, y, pt); };
     for (const [id, list] of [["building", METHODS.building], ["shadow", METHODS.shadow], ["prop", METHODS.prop], ["unit", METHODS.unit], ["pose", Object.keys(POSES)]]) {
         $(id).innerHTML = list.map((k) => `<option value="${k}">${id}: ${k}</option>`).join("");
         $(id).onchange = () => { if (id === "pose") pose($(id).value); else state[id] = $(id).value; $(id).blur(); };
     }
     for (const k of ["building", "shadow", "prop", "unit"]) $(k).value = state[k];
-    pose(Q.get("pose") || "rts");
-    const keys = new Set(); addEventListener("keydown", (e) => keys.add(e.code)); addEventListener("keyup", (e) => keys.delete(e.code)); addEventListener("blur", () => keys.clear());
-    let drag = null; renderer.domElement.addEventListener("pointerdown", (e) => { drag = [e.clientX, e.clientY]; });
-    addEventListener("pointerup", () => { drag = null; });
-    addEventListener("pointermove", (e) => { if (!drag) return; yaw -= (e.clientX - drag[0]) * 0.004; pitch = Math.max(-1.5, Math.min(1.5, pitch - (e.clientY - drag[1]) * 0.004)); drag = [e.clientX, e.clientY]; });
+    pose(POSES[Q.get("pose")] ? Q.get("pose") : "rts"); $("pose").value = POSES[Q.get("pose")] ? Q.get("pose") : "rts";
     addEventListener("resize", () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); for (const c of csmNodes) if (c.camera) c.updateFrustums(); });
 
     let busy = false, last = performance.now(), nf = 0, gpu = 0;
     renderer.setAnimationLoop(async () => {
         if (busy) return;
         const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
-        const v = (keys.has("ShiftLeft") ? 150 : 25) * dt, f = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), rgt = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
-        if (keys.has("KeyW")) camera.position.addScaledVector(f, v); if (keys.has("KeyS")) camera.position.addScaledVector(f, -v);
-        if (keys.has("KeyD")) camera.position.addScaledVector(rgt, v); if (keys.has("KeyA")) camera.position.addScaledVector(rgt, -v);
-        if (keys.has("KeyE")) camera.position.y += v; if (keys.has("KeyQ")) camera.position.y = Math.max(0.5, camera.position.y - v);
-        camera.rotation.set(pitch, yaw, 0, "YXZ");
+        fly.step(dt);
         apply(camera); renderer.render(scene, camera);
         if (++nf % 30 === 0) gpu = (await renderer.resolveTimestampsAsync("render")) / 30;
         const info = renderer.info.render;
-        $("hud").textContent = `buildings ${state.building}: L1 ${stats.L1}  L2 ${stats.L2}  plain box ${stats.box}  baked box ${stats.baked}\n` +
+        $("hud").textContent = `layers ${[...LAYERS].join(", ")}\n` + (cover.trees ? `trees: LOD0 ${stats.trees[0]}  LOD1 ${stats.trees[1]}  impostor ${stats.trees[2]}  snap ${stats.trees[3]}\n` : "") +
+            (cover.shrubs ? `shrubs: full ${stats.shrubs[0]}  mid ${stats.shrubs[1]}  far ${stats.shrubs[2]}\n` : "") + (cover.grass ? `grass: ${stats.grass} patches\n` : "") +
+            `buildings ${state.building}: L1 ${stats.L1}  L2 ${stats.L2}  plain box ${stats.box}  baked box ${stats.baked}\n` +
             `props ${state.prop}: ${stats.props}   units ${state.unit}: ${stats.units ?? 0}\n` + `shadow ${state.shadow}   draws ${info.drawCalls ?? info.calls}   triangles ${(info.triangles / 1e6).toFixed(2)} M   GPU ${gpu.toFixed(2)} ms\n` +
-            `camera ${camera.position.toArray().map((x) => x.toFixed(0)).join(", ")}   WASD move, Q/E down/up, Shift fast, drag look`;
+            `camera ${camera.position.toArray().map((x) => x.toFixed(0)).join(", ")}   ${fly.help()}`;
     });
 
     /* ---- measuring: interleaved GPU ms per method and pose; look vs L1 with the whole-town baked shadow (12 cm, full coverage:

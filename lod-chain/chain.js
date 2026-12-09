@@ -14,6 +14,7 @@
 import * as THREE from "three";
 import { normalize, attribute, select, dot, cameraPosition, positionWorld, transformNormalToView, vec3, mix, uniform } from "three/tsl";
 import { loadTree } from "../tree-source.js";
+import { flyCamera } from "../fly.js";
 import { gltfTree, bake, impostorMaterial, shapeGeometry, partColour, leafNormal, SUN, treeMask, boxOf, lookSsim, meanDE } from "../app.js";
 
 const logEl = document.getElementById("log"), log = (s) => { logEl.textContent += s + "\n"; console.log(s); };
@@ -102,24 +103,11 @@ async function main() {
     /* (three looks down -z; turned by yaw the view is (-sin yaw, 0, -cos yaw): 1.25 pi faces the forest from its -x -z corner) */
     const POSES = { ground: { p: [corner, 2, corner], yaw: Math.PI * 1.25, pitch: 0.06 }, tower: { p: [corner, 30, corner], yaw: Math.PI * 1.25, pitch: -0.12 },
         rts: { p: [0, 120, 330 + half - 60], yaw: 0, pitch: -0.36 } };
-    let yaw = 0, pitch = 0;
-    const setPose = (name) => { const P = POSES[name]; cam.position.set(...P.p); yaw = P.yaw; pitch = P.pitch; aim(); };
-    const aim = () => { cam.rotation.set(pitch, yaw, 0, "YXZ"); cam.updateMatrixWorld(); };
+    const cv = renderer.domElement, flyC = flyCamera(cam, cv, { speed: 20, minY: tree.minY + 1.2 });
+    const setPose = (name) => { const P = POSES[name]; flyC.to(P.p, P.yaw, P.pitch); };
     setPose("ground");
-    const cv = renderer.domElement; let drag = null, fly = false;
-    cv.addEventListener("mousedown", (e) => { e.preventDefault(); drag = { x: e.clientX, y: e.clientY }; });
-    cv.addEventListener("contextmenu", (e) => e.preventDefault());
-    addEventListener("mousemove", (e) => { if (!drag) return; yaw -= (e.clientX - drag.x) * 0.004; pitch = Math.max(-1.4, Math.min(1.4, pitch - (e.clientY - drag.y) * 0.004)); drag = { x: e.clientX, y: e.clientY }; aim(); });
-    addEventListener("mouseup", () => { drag = null; });
-    /* WASD walk (Q / E down / up, Shift x5): in the camera's own heading, level */
-    const keys = new Set();
-    addEventListener("keydown", (e) => { if (e.target.tagName === "SELECT") return; keys.add(e.code); if (["Space", "KeyW", "KeyA", "KeyS", "KeyD"].includes(e.code)) e.preventDefault(); });
-    addEventListener("keyup", (e) => keys.delete(e.code)); addEventListener("blur", () => keys.clear());
-    const walk = (dt) => { const v = (keys.has("ShiftLeft") || keys.has("ShiftRight") ? 100 : 20) * dt, f = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), r = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
-        let moved = false; const go = (d, s) => { cam.position.addScaledVector(d, s * v); moved = true; };
-        if (keys.has("KeyW")) go(f, 1); if (keys.has("KeyS")) go(f, -1); if (keys.has("KeyD")) go(r, 1); if (keys.has("KeyA")) go(r, -1);
-        if (keys.has("KeyE") || keys.has("Space")) go(new THREE.Vector3(0, 1, 0), 1); if (keys.has("KeyQ")) go(new THREE.Vector3(0, 1, 0), -1);
-        if (moved) { cam.position.y = Math.max(tree.minY + 1.2, cam.position.y); cam.updateMatrixWorld(); } };
+    let fly = false;   /* the "Fly forward" button: glide on, level */
+    const walk = (dt) => flyC.step(dt);
     /* the distance under the cursor: the nearest tree crown the ray meets (a sphere of 0.7 x the card radius round the
        crown's middle - the tier uses the same distance, camera to that point) or else the ground */
     const tip = document.createElement("div"); Object.assign(tip.style, { position: "fixed", pointerEvents: "none", font: "bold 12px Consolas, monospace", color: "#fff",
@@ -136,7 +124,6 @@ async function main() {
         else if (tg < Infinity) { const p = o.clone().addScaledVector(d, tg); tip.textContent = `${p.distanceTo(cam.position).toFixed(0)} m  ground`; }
         else tip.textContent = "sky";
         tip.style.left = mouse.x + 16 + "px"; tip.style.top = mouse.y + 14 + "px"; };
-    cv.addEventListener("wheel", (e) => { e.preventDefault(); const f = new THREE.Vector3(); cam.getWorldDirection(f); cam.position.addScaledVector(f, -e.deltaY * 0.05); cam.updateMatrixWorld(); }, { passive: false });
     addEventListener("resize", () => { renderer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); });
 
     /* ---- controls ---- */
@@ -182,7 +169,7 @@ async function main() {
     /* ---- measure ---- */
     document.getElementById("measure").onclick = async () => {
         busy = true; const btn = document.getElementById("measure"); btn.disabled = true; const t0 = performance.now();
-        const keep = { chain, shape, tinted, p: cam.position.clone(), yaw, pitch }; if (tinted) { tinted = false; applyMats(); }
+        const keep = { chain, shape, tinted, p: cam.position.clone(), yaw: flyC.state.yaw, pitch: flyC.state.pitch }; if (tinted) { tinted = false; applyMats(); }
         const W = 1920, H = 1080, rt = new THREE.RenderTarget(W, H, { depthBuffer: true, samples: 4 }), mcam = new THREE.PerspectiveCamera(50, W / H, 0.5, 6000);
         const out = { when: new Date().toISOString(), frame: [W, H], trees: trees.length, bakeS, memMB: {}, gpu: [], switches: [] };
         const frameMs = async () => { if (!gpuTime) return null; renderer.setRenderTarget(rt); renderer.render(scene, mcam); await renderer.resolveTimestampsAsync("render");
@@ -223,7 +210,7 @@ async function main() {
         await fetch("/save?name=lod-chain-results.json", { method: "POST", body: JSON.stringify(out, null, 1) });
         await fetch("/save?name=lod-chain-switches.png", { method: "POST", body: strip.toDataURL("image/png") });
         show(out); rt.dispose(); srt.dispose();
-        chain = keep.chain; shape = keep.shape; tinted = keep.tinted; applyMats(); cam.position.copy(keep.p); yaw = keep.yaw; pitch = keep.pitch; aim();
+        chain = keep.chain; shape = keep.shape; tinted = keep.tinted; applyMats(); flyC.to(keep.p.toArray(), keep.yaw, keep.pitch);
         busy = false; btn.disabled = false; log(`measured in ${out.secs.toFixed(0)} s: results/lod-chain-results.json, results/lod-chain-switches.png`);
     };
     /* interleaved A / B: the machine drifts (other work, heat), so the chains take turns, n rounds per pose; medians */

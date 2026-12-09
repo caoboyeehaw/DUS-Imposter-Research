@@ -25,102 +25,19 @@
                only (no parallax) below (the tree work's "Claude method" applied to shrubs)
      midimp    full and mid meshes as the game; the nearest-view impostor instead of the far mesh (< 7 px) */
 import * as THREE from "three";
-import { Fn, uniform, texture, vec3, vec4, float, attribute, instanceIndex, instancedArray, hash, positionGeometry, cameraPosition,
-    normalize, smoothstep, sqrt, max, floor, select, cos, sin, mix, uv, varying, dot, positionWorld, transformNormalToView } from "three/tsl";
-import { bake, impostorMaterial, partColour, SUN } from "../app.js";
+import { bake, SUN } from "../app.js";
+import { K, P, CAP, GC, tuftTexture, crossedCards, grassDraw, impostorDraw, shrubMeshDraw } from "./cover.js";
 import { proceduralShrub, rng } from "../tree-source.js";
+import { flyCamera } from "../fly.js";
 
 const $ = (id) => document.getElementById(id), logEl = $("log");
 const log = (s) => { logEl.textContent += s + "\n"; logEl.scrollTop = 1e9; console.log(s); };
 const FOV = 42, W = 1920, H = 1080, PXA = 2 * Math.tan(FOV / 2 * Math.PI / 180) / H;   /* metres per pixel at 1 m */
-const K = 440, P = 8, CAP = 3200, LIM = [0.07, 0.22], REACH = LIM[1] / PXA, CLUMPS = 16, NEAR_CARDS = { clumps: 40, clumps80: 80 };
-const FIELD = 330, GC = new THREE.Color().setRGB(0.10, 0.14, 0.035);
+const LIM = [0.07, 0.22], REACH = LIM[1] / PXA, CLUMPS = 16, NEAR_CARDS = { clumps: 40, clumps80: 80 };
+const FIELD = 330;
 const SHRUB_PX = [24, 7, 2], SHRUB_H = 1.6;
 /* ?ao=0: shrub impostors without the crown's own shade (texels deep in the crown, by baked depth, darker to 0.55) */
 const SHRUB_AO = new URLSearchParams(location.search).get("ao") !== "0";
-
-/* ---- the grass ----------------------------------------------------------------------------------------------- */
-function tuftTexture() {
-    /* the game's tuft before its atlas loads: 46 tapering blades, white on alpha */
-    const S = 128, c = document.createElement("canvas"); c.width = c.height = S; const x = c.getContext("2d"), R = rng(77);
-    for (let k = 0; k < 46; k++) { const bx = S * (0.08 + R() * 0.84), h = S * (0.45 + R() * 0.55), lean = (R() - 0.5) * S * 0.3, w = 2 + R() * 3.5, g = 180 + R() * 75;
-        x.fillStyle = `rgb(${g * 0.92 | 0},${g | 0},${g * 0.8 | 0})`; x.beginPath(); x.moveTo(bx - w, S); x.quadraticCurveTo(bx + lean * 0.3, S - h * 0.6, bx + lean, S - h); x.lineTo(bx + w, S); x.fill(); }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return t;
-}
-/* two crossed cards one unit wide and tall, rooted at y = 0 (the game's _foliGrassGeo); n cards scattered when n > 1 */
-function crossedCards(list) {
-    const pos = [], uvs = [], nor = [], col = [], idx = [];
-    for (const { x = 0, z = 0, h = 1, rot = 0, tint = 1 } of list) {
-        const c = Math.cos(rot), s = Math.sin(rot);
-        for (const plane of [0, 1]) { const b = pos.length / 3;
-            for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
-                const lx = plane ? 0 : (u - 0.5) * 2 * h, lz = plane ? (u - 0.5) * 2 * h : 0;
-                pos.push(x + c * lx + s * lz, v * h, z - s * lx + c * lz); uvs.push(u, v); nor.push(0, 1, 0);
-                const foot = 0.55 + 0.45 * Math.min(1, v / 0.45); col.push(tint * foot, tint * foot, tint * foot); }
-            idx.push(b, b + 1, b + 2, b, b + 2, b + 3); } }
-    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
-    g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); return g;
-}
-function grassMaterial(tuft, patches, table) {
-    const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, alphaTest: 0.5, roughness: 0.95, metalness: 0 });
-    const ii = instanceIndex.toFloat();
-    let slot, fi;
-    if (table) { const blk = floor(ii.div(8)), b = table.element(blk.toUint()); slot = floor(b.div(64)); fi = b.sub(slot.mul(64)).mul(8).add(ii.sub(blk.mul(8))); }
-    else { slot = floor(ii.div(K)); fi = ii.sub(slot.mul(K)); }
-    const p4 = patches.element(slot.toUint()), share = p4.z;
-    const base = floor(hash(p4.w).mul(4096)), r = (k) => hash(base.mul(K).add(fi).mul(8).add(k));
-    const keep = select(fi.lessThan(share.mul(K)), float(1), float(0));
-    const grow = float(1).div(max(sqrt(max(share, 0.01)), 0.4)), fade = smoothstep(0.15, 0.6, share);
-    const h = r(2).mul(0.4).add(0.8).mul(0.5).mul(grow), a = r(3).mul(2 * Math.PI), c = cos(a), s = sin(a);
-    const lx = positionGeometry.x.mul(h.mul(2)), ly = positionGeometry.y.mul(h).mul(fade), lz = positionGeometry.z.mul(h.mul(2));
-    m.positionNode = vec3(p4.x.add(r(0).mul(P)).add(c.mul(lx).add(s.mul(lz)).mul(keep)), ly.mul(keep), p4.y.add(r(1).mul(P)).add(c.mul(lz).sub(s.mul(lx)).mul(keep)));
-    const tint = varying(vec3(GC.r, GC.g, GC.b).mul(r(4).mul(0.3).add(0.85))), t = texture(tuft, uv());
-    m.colorNode = t.rgb.mul(tint).mul(mix(float(0.55), float(1), smoothstep(0, 0.45, uv().y)));
-    m.opacityNode = t.a; m.normalNode = transformNormalToView(vec3(0, 1, 0));
-    return m;
-}
-/* one instanced draw of every selected patch's cards; kept: only the kept cards' 8-card blocks */
-function grassDraw(tuft, kept) {
-    const card = crossedCards([{}]), patches = instancedArray(CAP, "vec4").toReadOnly(), table = kept ? instancedArray(CAP * 56, "float").toReadOnly() : null;
-    const g = new THREE.InstancedBufferGeometry(); g.index = card.index; for (const k of ["position", "uv", "normal"]) g.setAttribute(k, card.attributes[k]); g.instanceCount = 0;
-    const mesh = new THREE.Mesh(g, grassMaterial(tuft, patches, table)); mesh.frustumCulled = false; mesh.receiveShadow = true;
-    const set = (list) => {
-        const a = patches.value.array; list.forEach((p, n) => a.set([p.x0, p.z0, p.share, p.key], n * 4)); patches.value.needsUpdate = true;
-        if (!table) return (g.instanceCount = list.length * K);
-        const t = table.value.array; let b = 0;
-        list.forEach((p, n) => { const keptN = Math.ceil(p.share * K); for (let j = 0; j * 8 < keptN; j++) t[b++] = n * 64 + j; });
-        table.value.needsUpdate = true; return (g.instanceCount = b * 8);
-    };
-    return { mesh, set };
-}
-/* identity-transform instanced cards for impostors: iPos = (x, y, z, scale) */
-function impostorDraw(I, mode, cap, shadow, ao = false) {
-    const q = new THREE.PlaneGeometry(2, 2), g = new THREE.InstancedBufferGeometry(); g.index = q.index;
-    g.setAttribute("position", q.attributes.position); g.setAttribute("uv", q.attributes.uv);
-    const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute("iPos", a); g.instanceCount = 0;
-    const mesh = new THREE.Mesh(g, impostorMaterial(I, mode, ao, "quad", attribute("iPos", "vec4"))); mesh.frustumCulled = false; mesh.castShadow = shadow; mesh.receiveShadow = true;
-    const set = (list) => { list.forEach((p, n) => a.array.set(p, n * 4)); a.needsUpdate = true; return (g.instanceCount = list.length); };
-    return { mesh, set };
-}
-
-/* ---- the shrubs ---------------------------------------------------------------------------------------------- */
-function shrubMaterial(p) {
-    const iP = attribute("iPos", "vec4"), c = partColour(p);
-    const m = new THREE.MeshStandardNodeMaterial({ alphaTest: p.cut, side: THREE.DoubleSide, roughness: 0.9, metalness: 0 });
-    m.positionNode = iP.xyz.add(positionGeometry.mul(iP.w));
-    const n0 = normalize(attribute("normal", "vec3")), nF = select(dot(n0, cameraPosition.sub(positionWorld)).lessThan(0), n0.negate(), n0);
-    let nW = nF;
-    if (p.crown) { const { c: cc, h } = p.crown, out = positionGeometry.sub(vec3(cc.x, cc.y, cc.z)).div(vec3(h.x * h.x, h.y * h.y, h.z * h.z)); nW = normalize(mix(nF, normalize(out), 0.7)); }
-    if (p.cut > 0) m.maskShadowNode = c.a.greaterThan(p.cut);
-    m.colorNode = c.rgb; m.opacityNode = c.a; m.normalNode = transformNormalToView(nW).normalize(); return m;
-}
-function shrubMeshDraw(model, cap) {
-    const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); a.setUsage(THREE.DynamicDrawUsage);
-    const meshes = model.parts.map((p) => { const g = new THREE.InstancedBufferGeometry(); g.index = p.g.index; for (const k of ["position", "uv", "normal"]) g.setAttribute(k, p.g.attributes[k]);
-        g.setAttribute("iPos", a); g.instanceCount = 0; const m = new THREE.Mesh(g, shrubMaterial(p)); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; return m; });
-    const set = (list) => { list.forEach((p, n) => a.array.set(p, n * 4)); a.needsUpdate = true; for (const m of meshes) m.geometry.instanceCount = list.length; return list.length; };
-    const mesh = new THREE.Group(); mesh.add(...meshes); return { mesh, set, tris: model.tris };
-}
 
 async function main() {
     const renderer = new THREE.WebGPURenderer({ antialias: true, trackTimestamp: true });
@@ -193,35 +110,27 @@ async function main() {
     /* camera and controls */
     const cam = new THREE.PerspectiveCamera(FOV, innerWidth / innerHeight, 0.3, 6000);
     const POSES = { ground: [[0, 1.7, 250], 0, -0.04], low: [[0, 30, 300], 0, -0.2], rts: [[0, 120, 330], 0, -0.5] };
-    let yaw = 0, pitch = 0;
-    const pose = (k) => { const [p, y, pt] = POSES[k]; cam.position.set(...p); yaw = y; pitch = pt; };
+    const fly = flyCamera(cam, renderer.domElement, { speed: 12, minY: 0.3 });
+    const pose = (k) => { const [p, y, pt] = POSES[k]; fly.to(p, y, pt); };
     for (const [id, list] of [["grass", METHODS.grass], ["shrub", METHODS.shrub], ["pose", Object.keys(POSES)]]) {
         $(id).innerHTML = list.map((k) => `<option value="${k}">${id}: ${k}</option>`).join("");
         $(id).onchange = () => { if (id === "pose") pose($(id).value); else state[id] = $(id).value; $(id).blur(); };
     }
     pose("ground");
-    const keys = new Set(); addEventListener("keydown", (e) => keys.add(e.code)); addEventListener("keyup", (e) => keys.delete(e.code)); addEventListener("blur", () => keys.clear());
-    let drag = null; renderer.domElement.addEventListener("pointerdown", (e) => { drag = [e.clientX, e.clientY]; });
-    addEventListener("pointerup", () => { drag = null; });
-    addEventListener("pointermove", (e) => { if (!drag) return; yaw -= (e.clientX - drag[0]) * 0.004; pitch = Math.max(-1.5, Math.min(1.5, pitch - (e.clientY - drag[1]) * 0.004)); drag = [e.clientX, e.clientY]; });
     addEventListener("resize", () => { renderer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); });
 
     let busy = false, last = performance.now(), frames = 0, gpu = 0;
     renderer.setAnimationLoop(async () => {
         if (busy) return;
         const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
-        const v = (keys.has("ShiftLeft") ? 60 : 12) * dt, f = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), rgt = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
-        if (keys.has("KeyW")) cam.position.addScaledVector(f, v); if (keys.has("KeyS")) cam.position.addScaledVector(f, -v);
-        if (keys.has("KeyD")) cam.position.addScaledVector(rgt, v); if (keys.has("KeyA")) cam.position.addScaledVector(rgt, -v);
-        if (keys.has("KeyE")) cam.position.y += v; if (keys.has("KeyQ")) cam.position.y = Math.max(0.5, cam.position.y - v);
-        cam.rotation.set(pitch, yaw, 0, "YXZ");
+        fly.step(dt);
         apply(cam); renderer.render(scene, cam);
         if (++frames % 30 === 0) gpu = (await renderer.resolveTimestampsAsync("render")) / 30;
         const info = renderer.info.render;
         $("hud").textContent = `grass ${state.grass}: ${stats.patches} patches, ${stats.cards} cards drawn, ${stats.clumps} clump impostors\n` +
             `shrubs ${state.shrub}: full ${stats.lod0}  mid ${stats.lod1}  far ${stats.lod2}  impostor blend ${stats.blend}  snap ${stats.snap}\n` +
             `draws ${info.drawCalls ?? info.calls}   triangles ${(info.triangles / 1e6).toFixed(2)} M   GPU ${gpu.toFixed(2)} ms\n` +
-            `camera ${cam.position.toArray().map((x) => x.toFixed(0)).join(", ")}   WASD move, Q/E down/up, Shift fast, drag look`;
+            `camera ${cam.position.toArray().map((x) => x.toFixed(0)).join(", ")}   ${fly.help()}`;
     });
 
     /* ---- measuring: interleaved GPU ms per method and pose; look vs the reference frame ---- */
