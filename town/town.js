@@ -27,7 +27,7 @@ import { Fn, texture, vec2, vec3, vec4, float, uniform, uv, normalize, transform
     cameraPosition, distance, smoothstep, mix, step, max, If } from "three/tsl";
 import { CSMShadowNode } from "three/addons/csm/CSMShadowNode.js";
 import { makeKind } from "./kinds.js";
-import { bake, gltfTree } from "../app.js";
+import { bake, gltfTree, impostorMaterial, lookSsim, treeMask, boxOf } from "../app.js";
 import { loadTree, proceduralShrub } from "../tree-source.js";
 import { P as PATCH, CAP as PATCH_CAP, tuftTexture, grassDraw, impostorDraw, shrubMeshDraw } from "../foliage/cover.js";
 import { flyCamera } from "../fly.js";
@@ -81,14 +81,24 @@ function frameOf(b, g) {
     }
     return best;
 }
-/* the faces of a building's box: outward normal n, right r, the face's centre (at mid height for walls), width w, height h */
+/* the faces a building's picture is taken on: outward normal n, right r, the face's centre, width w, height h.
+   "box" (?shape=box): 4 walls to the top and a flat lid. "hull" (default): the game's plain box shape (TileCoarseGeometry:
+   walls to the eaves, a ridge along the long frame axis at mid-width) - a pitched roof gets its two slopes, the long walls
+   stop at the eaves and the gable ends stay full height (the triangle's corners come out transparent in the picture), so
+   the roof's shape is in the geometry and not painted on a vertical wall. 6 faces instead of 5. */
+const SHAPE = Q.get("shape") === "box" ? "box" : "hull";
 function boxFaces(b, f) {
     const U = new THREE.Vector3(f.u[0], 0, f.u[1]), V = new THREE.Vector3(f.v[0], 0, f.v[1]), Y = new THREE.Vector3(0, 1, 0);
     const c = new THREE.Vector3(b.cx, 0, b.cz).addScaledVector(U, (f.u0 + f.u1) / 2).addScaledVector(V, (f.v0 + f.v1) / 2);
     const lu = f.u1 - f.u0, lv = f.v1 - f.v0, faces = [];
-    for (const [n, w, d] of [[U, lv, lu], [U.clone().negate(), lv, lu], [V, lu, lv], [V.clone().negate(), lu, lv]])
-        faces.push({ n: n.clone(), up: Y.clone(), r: Y.clone().cross(n).normalize(), centre: c.clone().addScaledVector(n, d / 2).setY(f.y1 / 2), w, h: f.y1, depth: d });
-    faces.push({ n: Y.clone(), up: U.clone(), r: U.clone().cross(Y).normalize(), centre: c.clone().setY(f.y1), w: lv, h: lu, depth: f.y1 });
+    const pitched = SHAPE === "hull" && b.roof !== "flat", wall = pitched ? Math.max(2.5, f.y1 - Math.max(0.5, b.rh || 0)) : f.y1, rh = f.y1 - wall;
+    for (const [n, w, d, h] of [[U, lv, lu, f.y1], [U.clone().negate(), lv, lu, f.y1], [V, lu, lv, wall], [V.clone().negate(), lu, lv, wall]])
+        faces.push({ n: n.clone(), up: Y.clone(), r: Y.clone().cross(n).normalize(), centre: c.clone().addScaledVector(n, d / 2).setY(h / 2), w, h, depth: d });
+    if (!pitched) faces.push({ n: Y.clone(), up: U.clone(), r: U.clone().cross(Y).normalize(), centre: c.clone().setY(f.y1), w: lv, h: lu, depth: f.y1 });
+    else for (const sg of [1, -1]) {   /* the slope on the +V / -V side: from its eave (v = +-lv/2, y = wall) to the ridge */
+        const up = V.clone().multiplyScalar(-sg * lv / 2).addScaledVector(Y, rh).normalize(), n = V.clone().multiplyScalar(sg * rh).addScaledVector(Y, lv / 2).normalize();
+        faces.push({ n, up, r: up.clone().cross(n).normalize(), centre: c.clone().addScaledVector(V, sg * lv / 4).setY((wall + f.y1) / 2), w: lu, h: Math.hypot(lv / 2, rh), depth: f.y1 });
+    }
     return faces;
 }
 /* shelf packing of every face's tile (pad 2 px) into one ATLAS square at d px a metre; null if it does not fit */
@@ -127,7 +137,10 @@ async function main() {
     function batch(geos, mat) {
         let nv = 0; for (const g of geos) if (g) nv += g.attributes.position.count;
         const bm = new THREE.BatchedMesh(geos.length, nv, 0, mat), ids = geos.map((g) => (g ? bm.addInstance(bm.addGeometry(g)) : -1));
-        bm.sortObjects = false; bm.castShadow = true; bm.receiveShadow = true; scene.add(bm);
+        /* perObjectFrustumCulled off (9 Dec): three r186 culls a BatchedMesh's draw list per camera into one indirect
+           texture, and under WebGPU the main pass drew the near shadow camera's list (its 300 m square) - from the RTS pose
+           the L1 houses past it were simply missing. apply() culls per building already, so the list is the shown set */
+        bm.sortObjects = false; bm.perObjectFrustumCulled = false; bm.castShadow = true; bm.receiveShadow = true; scene.add(bm);
         return { bm, ids, set(list) { let n = 0; for (let i = 0; i < ids.length; i++) if (ids[i] >= 0) { const on = !!list[i]; bm.setVisibleAt(ids[i], on); n += on; } bm.visible = n > 0; return n; } };
     }
     const L1 = batch(g1, meshMat()), L2 = batch(g2, meshMat());
@@ -149,7 +162,11 @@ async function main() {
     /* ---- the baked box: every face photographed into one atlas (colour + coverage, world normal), on the device ---- */
     const faces = B.map((b, i) => boxFaces(b, frames[i])), all = faces.flat();
     let dens = DENS; while (!pack(all, dens)) dens *= 0.9;
-    log(`baked box: ${all.length} faces at ${dens.toFixed(2)} px a metre into ${ATLAS} px (colour + normal)`);
+    log(`baked box (${SHAPE}): ${all.length} faces at ${dens.toFixed(2)} px a metre into ${ATLAS} px (colour + normal)`);
+    /* a picture is drawn only where one of its texels is no bigger than a screen pixel (?texgate=0 off): nearer, the
+       building keeps geometry. Below this the picture is magnified and looks soft (the pylon's pop, 9 Dec) */
+    const TEXGATE = Q.get("texgate") !== "0", BOX_TEX_M = 1 / dens;
+    log(`  a texel ${(BOX_TEX_M * 100).toFixed(0)} cm: sharp from ${(BOX_TEX_M / PXA).toFixed(0)} m (1080p)`);
     const t0 = performance.now();
     const mkRT = () => { const rt = new THREE.RenderTarget(ATLAS, ATLAS, { depthBuffer: true, generateMipmaps: false });
         rt.texture.minFilter = THREE.LinearMipmapLinearFilter; rt.texture.magFilter = THREE.LinearFilter; rt.texture.colorSpace = THREE.NoColorSpace; return rt; };
@@ -215,6 +232,10 @@ async function main() {
         if (clear(x, z, m)) out.push({ x, z, yaw: rnd() * Math.PI * 2 }); } return out; };
     const PROPS = { car: 160, sedan: 160, suv: 120, pickup: 120, van: 80, truck: 60, bus: 20, bus_stop: 40, street_light: 500, fence_mesh: 600, power_pylon: 30, iso20: 60 };
     const BIG = new Set(["truck", "bus", "power_pylon", "iso20"]), kinds = [];
+    /* thin, open kinds keep their near model in the impostor methods (props sweep, 9 Dec): the pylon's lattice scores 77 as
+       an impostor at its gate and 64 as its far model, the street light and the fence fall under 80 by 2x the gate - and
+       their near models are cheap (1,724 / 216 / 240 triangles) */
+    const THIN = new Set(["power_pylon", "street_light", "fence_mesh"]);
     for (const [key, n] of Object.entries(LAYERS.has("props") ? PROPS : {})) {
         const k = await makeKind(renderer, scene, { key, near: `../local/props/${key}.glb`, far: `../local/props/${key}_far.glb`, map: `../local/props/${key}.btx` }, n, log);
         if (k) kinds.push(Object.assign(k, { list: place(n, 1.5 + k.sphere.radius * 0.3), limit: BIG.has(key) ? MPP[1] : MPP[0], unit: false }));
@@ -222,6 +243,7 @@ async function main() {
     /* the JLTV (units: dynamic, so never baked): 40 at clear spots (4 m from any building) */
     if (LAYERS.has("units")) { const k = await makeKind(renderer, scene, { key: "jltv", near: "../local/jltv/LOD0.glb", mid: "../local/jltv/LOD1.glb", far: "../local/jltv/LOD2.glb" }, 40, log);
       if (k) kinds.push(Object.assign(k, { list: place(40, 4), limit: 5, unit: true })); }
+    for (const k of kinds) log(`  ${k.spec.key}: ${(2 * k.sphere.radius).toFixed(1)} m across, ${k.px} px views, a texel ${(k.texM * 100).toFixed(1)} cm: impostor sharp from ${(k.texM / PXA).toFixed(0)} m`);
     if (LAYERS.has("props") || LAYERS.has("units")) log(kinds.length ? `${kinds.length} kinds, ${kinds.reduce((s, k) => s + k.list.length, 0)} placed` : "no local/ models: the town has no props or vehicles");
 
     /* ---- trees, shrubs, grass: the lab's procedural tree and shrub (tree-source.js), placed clear of the buildings ----
@@ -238,6 +260,7 @@ async function main() {
         const b = shrubMeshDraw(t1, n); b.set(list.map((p) => p.at)); cover.bake.push(b.mesh);
         cover.trees = { list, d };
         log(`trees: ${list.length}, ${Math.round(t0.tris)} / ${Math.round(t1.tris)} triangles, impostors 8x8 256 and 128 px`);
+        { const R = t0.sphere.radius; log(`  tree: ${(2 * R).toFixed(1)} m across: the 256 px impostor sharp from ${(2 * R / 256 / PXA).toFixed(0)} m, the 128 px from ${(2 * R / 128 / PXA).toFixed(0)} m`); }
     }
     if (LAYERS.has("shrubs")) {
         const sh = [0, 1, 2].map((l) => proceduralShrub(l)), list = place(2500, 1).map((p) => ({ x: p.x, z: p.z, s: rndS(0.8, 1.25) }));
@@ -369,8 +392,10 @@ async function main() {
                 const cast = k.unit || m === "full" || mpp < 0.18 ? 0 : 1;
                 let lv;
                 const px = sph.radius / mpp;
-                if (k.unit) lv = m === "lod0" || px >= (m === "chain" ? 60 : 20) ? "near" : m === "chain" && px >= 20 && k.mid ? "mid" : m === "imp" ? "snap" : k.far ? "far" : "near";
-                else lv = m === "full" || mpp < 0.035 ? "near" : m === "game" ? (k.far ? "far" : "near") : m === "imp" && mpp < 0.1 ? "three" : "snap";
+                const sharp = !TEXGATE || mpp >= k.texM, farLv = k.far ? "far" : "near";
+                if (THIN.has(k.spec.key) && m !== "game") { L.near[cast].push(p); continue; }
+                if (k.unit) lv = m === "lod0" || px >= (m === "chain" ? 60 : 20) ? "near" : m === "chain" && px >= 20 && k.mid ? "mid" : m === "imp" && sharp ? "snap" : farLv;
+                else lv = m === "full" || mpp < 0.035 ? "near" : m === "game" || !sharp ? farLv : m === "imp" && mpp < Math.max(0.1, 2 * k.texM) ? "three" : "snap";
                 L[lv][cast].push(p);
             }
             let n = 0; for (const lv of ["near", "mid", "far", "three", "snap"]) if (k[lv]) n += k[lv].set(L[lv][0], L[lv][1]);
@@ -383,7 +408,8 @@ async function main() {
         const cx = cam.position.x, cy = cam.position.y, cz = cam.position.z;
         if (cover.trees) { const L = { lod0: [], lod1: [], three: [], snap: [] };
             for (const t of cover.trees.list) { sph.center.set(t.x, t.y, t.z); sph.radius = t.r; if (!frustum.intersectsSphere(sph)) continue;
-                const d = cam.position.distanceTo(sph.center); L[d < 20 ? "lod0" : d < 100 ? "lod1" : d < 250 ? "three" : "snap"].push(t.at); }
+                const d = cam.position.distanceTo(sph.center), mpp = d * PXA, ok = (px) => !TEXGATE || mpp >= 2 * t.r / px;
+                L[d < 20 ? "lod0" : d < 100 || !ok(256) ? "lod1" : d < 250 || !ok(128) ? "three" : "snap"].push(t.at); }
             stats.trees = Object.entries(L).map(([k, l]) => { cover.trees.d[k].set(l); cover.trees.d[k].mesh.visible = l.length > 0; return l.length; }); }
         if (cover.shrubs) { const L = { lod0: [], lod1: [], lod2: [] }, H0 = cover.shrubs.h;
             for (const s of cover.shrubs.list) { const h = H0 * s.s, d = Math.hypot(s.x - cx, h * 0.5 - cy, s.z - cz), px = h / Math.max(0.001, d) / PXA;
@@ -412,8 +438,10 @@ async function main() {
             sph.center.set(b.cx, f.y1 / 2, b.cz); sph.radius = r; if (!frustum.intersectsSphere(sph)) continue;
             const mpp = Math.max(1, cam.position.distanceTo(sph.center) - r) * PXA;
             if (m === "L1") { s1[i] = 1; continue; }
-            if (m === "mapedge" && (Math.abs(b.cx - ctr.x) > half || Math.abs(b.cz - ctr.z) > half)) { if (mpp < MPP[3] || f.y1 >= 12) sk[i] = 1; continue; }
-            if (mpp < cut) s1[i] = 1;
+            const sharp = !TEXGATE || mpp >= BOX_TEX_M;
+            if (m === "mapedge" && (Math.abs(b.cx - ctr.x) > half || Math.abs(b.cz - ctr.z) > half)) {
+                if (!sharp) (mpp < MPP[0] ? s1 : g2[i] ? s2 : s1)[i] = 1; else if (mpp < MPP[3] || f.y1 >= 12) sk[i] = 1; continue; }
+            if (mpp < cut || (!sharp && !(m === "game" || m === "mapedge"))) { if (mpp < cut || !g2[i]) s1[i] = 1; else s2[i] = 1; }
             else if ((m === "game" || m === "bakedbox2" || m === "mapedge") && mpp < MPP[1] && g2[i]) s2[i] = 1;
             else if (mpp < MPP[2] || (mpp < MPP[3] && (f.y1 >= 12 || (f.u1 - f.u0) * (f.v1 - f.v0) >= 250))) (m === "game" || m === "mapedge" ? sb : sk)[i] = 1;
         }
@@ -468,6 +496,32 @@ async function main() {
     const TESTS = [...METHODS.building.map((b) => [b, "csm", "game", "game"]), ...METHODS.shadow.filter((s) => s !== "csm").map((s) => ["game", s, "game", "game"]),
         ...(kinds.length ? METHODS.prop.filter((p) => p !== "game").map((p) => ["game", "csm", p, "game"]) : []), ...(kinds.some((k) => k.unit) ? METHODS.unit.filter((u) => u !== "game").map((u) => ["game", "csm", "game", u]) : [])];
     const use = ([b, s, p = "game", u = "game"]) => { state.building = b; state.shadow = s; state.prop = p; state.unit = u; };
+    /* ---- the props' look by distance (the tree method): one of a kind at the origin, 8 sides at 5 and 30 degrees up,
+       1080p density, block SSIM against the near model; distances a quarter, half, 1, 2 and 4 times where the impostor's
+       texel reaches a pixel ---- */
+    async function sweepProps(only = null) {
+        const S = 512, rt = new THREE.RenderTarget(S, S, { depthBuffer: true, samples: 4 }), out = {};
+        const scam = new THREE.PerspectiveCamera(2 * Math.atan(S / H * Math.tan(FOV / 2 * Math.PI / 180)) * 180 / Math.PI, 1, 0.1, 6000);
+        const lab = new THREE.Scene(); lab.background = scene.background; lab.add(new THREE.HemisphereLight(0xbcd4ff, 0x4a5a3a, 1.1));
+        const ls = new THREE.DirectionalLight(0xffffff, 2.6); ls.position.copy(SUN).multiplyScalar(100); lab.add(ls, ls.target);
+        const grab = async () => { renderer.setRenderTarget(rt); renderer.render(lab, scam); const px = await renderer.readRenderTargetPixelsAsync(rt, 0, 0, S, S); renderer.setRenderTarget(null); return px; };
+        const group = (parts) => { const g = new THREE.Group(); for (const p of parts || []) g.add(new THREE.Mesh(p.g, p.mat)); g.visible = false; lab.add(g); return g; };
+        const card = (k, mode) => { const g = new THREE.Group(), m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), impostorMaterial(k.I, mode, false)); m.frustumCulled = false; g.add(m); g.visible = false; lab.add(g); return g; };
+        for (const k of kinds.filter((k) => !k.unit && (!only || only.includes(k.spec.key)))) {
+            const C = { near: group(k.models.near), far: k.models.far ? group(k.models.far) : null, three: card(k, "three"), snap: card(k, "snap") }, rows = out[k.spec.key] = [];
+            const show = (c) => { for (const [kk, g] of Object.entries(C)) if (g) g.visible = kk === c; }, sharpM = k.texM / PXA, c = k.sphere.center;
+            for (const x of [0.25, 0.5, 1, 2, 4]) { const d = Math.max(5, x * sharpM), row = { x, d: Math.round(d), px: 0 }; let n = 0; const acc = { far: 0, three: 0, snap: 0 };
+                for (const el of [5, 30]) for (let sd = 0; sd < 8; sd++) { const a = sd * Math.PI / 4 + 0.3, e = el * Math.PI / 180;
+                    scam.position.set(c.x + Math.sin(a) * Math.cos(e) * d, c.y + Math.sin(e) * d, c.z + Math.cos(a) * Math.cos(e) * d); scam.lookAt(c); scam.updateMatrixWorld();
+                    show("none"); const bg = await grab(); show("near"); const ref = await grab(), box = boxOf(treeMask(ref, bg, S * S), S); if (!box) continue; row.px += box.h; n++;
+                    for (const cc of Object.keys(acc)) { if (!C[cc]) continue; show(cc); acc[cc] += 100 * lookSsim(ref, await grab(), box, S); } }
+                row.px = Math.round(row.px / Math.max(1, n)); for (const cc of Object.keys(acc)) row[cc] = C[cc] ? +(acc[cc] / Math.max(1, n)).toFixed(1) : null;
+                rows.push(row); log(`${k.spec.key} ${row.d} m (${x}x, ${row.px} px): far model ${row.far}  impostor 3-view ${row.three}  nearest view ${row.snap}`); }
+            for (const g of Object.values(C)) if (g) lab.remove(g);
+        }
+        await fetch("/save?name=props-similarity.json", { method: "POST", body: JSON.stringify({ when: new Date().toISOString(), rows: out }, null, 1) }); log("saved results/props-similarity.json");
+        return (window.__propsSweep = out);
+    }
     async function measure(rounds = 5) {
         busy = true; const saved = { ...state, pos: camera.position.clone(), rot: camera.rotation.clone() }, cost = {}, look = {}, counts = {};
         toMeasure(true);
@@ -502,7 +556,7 @@ async function main() {
         im.data.set(px.subarray(0, W * H * 4));   /* WebGPU reads back top row first */
         x.putImageData(im, 0, 0); const blob = await c.convertToBlob({ type: "image/png" }), url = await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); });
         await fetch("/save?name=" + name + ".png", { method: "POST", body: url }); } finally { toMeasure(false); busy = false; } }
-    window.__t = { measure, state, apply, camera, pose, stats, renderer, scene, diff, shot, kinds, ctr, rep };
+    window.__t = { sweepProps, measure, state, apply, camera, pose, stats, renderer, scene, diff, shot, kinds, ctr, rep };
     log("ready - press Measure");
 }
 

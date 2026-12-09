@@ -9,6 +9,7 @@
                          (presets, and a slider from 1 to 3000 m/s on a log scale)
    Poses stay: a page sets one with `to([x, y, z], yaw, pitch)`. Look is yaw about up, then pitch (three's YXZ). */
 import * as THREE from "three";
+import "./fps.js";
 
 export function flyCamera(camera, dom, { speed = 25, minY = 0.5 } = {}) {
     const keys = new Set(), f = new THREE.Vector3(), r = new THREE.Vector3();

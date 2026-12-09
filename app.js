@@ -23,7 +23,7 @@
 import * as THREE from "three";
 import { Fn, uniform, texture, vec2, vec3, vec4, float, positionGeometry, cameraPosition, modelWorldMatrixInverse,
     normalize, cross, dot, abs, max, min, floor, clamp, select, mix, attribute, positionWorld, positionLocal,
-    transformNormalToView, step, smoothstep, pow, textureLoad, ivec2, int, cos, sin, length } from "three/tsl";
+    transformNormalToView, step, smoothstep, pow, textureLoad, ivec2, int, cos, sin, length, sign } from "three/tsl";
 /* (8 Dec, the user: "spawn like 1,000 trees") ?trees=<n> (default 1024): a side x side square over the same ground (the
    copies closer together as n grows) */
 const SIDE = Math.max(2, Math.round(Math.sqrt(+(new URLSearchParams(location.search).get("trees") || 1024)))), TREES = SIDE * SIDE, GAP = 25 * 21 / SIDE;
@@ -75,6 +75,13 @@ const partColour = (p) => { if (!p.map) return { rgb: vec3(p.colour.r, p.colour.
     const t = texture(p.map), k = vec3(p.colour.r, p.colour.g, p.colour.b); return { rgb: p.vcol ? t.rgb.mul(k).mul(attribute("color", "vec3")) : t.rgb.mul(k), a: t.a }; };
 
 /* ---- the hemi-octahedral grid ------------------------------------------------------------------------------------ */
+/* (9 Dec) the full octahedral grid, for things that tilt and roll (a weapon in a soldier's hands): the lower half folded
+   over the corners, so every direction has a view */
+function unfoldFullJS(i, j, N) {
+    const ex = i / (N - 1) * 2 - 1, ez = j / (N - 1) * 2 - 1, y = 1 - Math.abs(ex) - Math.abs(ez);
+    const x = y < 0 ? (1 - Math.abs(ez)) * Math.sign(ex) : ex, z = y < 0 ? (1 - Math.abs(ex)) * Math.sign(ez) : ez;
+    return new THREE.Vector3(x, y, z).normalize();
+}
 function unfoldJS(i, j, N) {
     const ex = i / (N - 1) * 2 - 1, ey = j / (N - 1) * 2 - 1, px = (ex + ey) * 0.5, pz = (ex - ey) * 0.5;
     return new THREE.Vector3(px, Math.max(1 - Math.abs(px) - Math.abs(pz), 0), pz).normalize();
@@ -82,7 +89,7 @@ function unfoldJS(i, j, N) {
 function frameJS(v) { const r = new THREE.Vector3(0, 1, 0).cross(v); if (r.lengthSq() < 1e-8) r.set(1, 0, 0); r.normalize(); return { r, u: v.clone().cross(r).normalize() }; }
 
 /* ---- the baker (two pictures a view; ss x supersampled, averaged down by coverage; holes filled from neighbours) --- */
-async function bake(renderer, tree, N, px, ss) {
+async function bake(renderer, tree, N, px, ss, { full = false } = {}) {
     const t0 = performance.now(), W = N * px, big = px * ss, centre = tree.sphere.center.clone(), R = tree.sphere.radius;
     const uR = uniform(new THREE.Vector3()), uU = uniform(new THREE.Vector3()), uD = uniform(new THREE.Vector3()), uC = uniform(centre), uRad = uniform(R);
     const n0 = normalize(attribute("normal", "vec3")), nSeen = select(dot(n0, uD).lessThan(0), n0.negate(), n0);
@@ -99,7 +106,7 @@ async function bake(renderer, tree, N, px, ss) {
     const rt = new THREE.RenderTarget(big, big, { depthBuffer: true }); rt.texture.minFilter = rt.texture.magFilter = THREE.NearestFilter;
     const albedo = new Uint8Array(W * W * 4), normal = new Uint8Array(W * W * 4), clear = new THREE.Color(0, 0, 0);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-        const v = unfoldJS(i, j, N), { r, u } = frameJS(v);
+        const v = (full ? unfoldFullJS : unfoldJS)(i, j, N), { r, u } = frameJS(v);
         uR.value.copy(r); uU.value.copy(u); uD.value.copy(v);
         cam.position.copy(centre).addScaledVector(v, R * 2); cam.up.copy(u); cam.lookAt(centre); cam.updateMatrixWorld();
         const pics = [];
@@ -113,10 +120,42 @@ async function bake(renderer, tree, N, px, ss) {
     }
     rt.dispose();
     dilate(albedo, normal, W, 6);
-    const make = (data, srgb) => { const t = new THREE.DataTexture(data, W, W, THREE.RGBAFormat); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-        t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
+    const make = (data, srgb, mips = null) => { const t = new THREE.DataTexture(data, W, W, THREE.RGBAFormat); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+        if (mips) { t.mipmaps = mips; t.generateMipmaps = false; } else t.generateMipmaps = true;
+        t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
     log(`baked ${N}x${N} views of ${px} px (x${ss}) = ${W} px atlas in ${((performance.now() - t0) / 1000).toFixed(1)} s`);
-    return { N, px, W, centre, R, albedo: make(albedo, true), normal: make(normal, false), bytes: W * W * 4 * 2 * 4 / 3 };
+    return { N, px, W, centre, R, full, albedo: make(albedo, true, COVERAGE_MIPS ? coverageMips(albedo, W, px, 0.5) : null), normal: make(normal, false), bytes: W * W * 4 * 2 * 4 / 3 };
+}
+/* (9 Dec) the albedo's mip chain built here, each view's alpha scaled per level so the share of its texels over the cut
+   stays the full-size picture's (I. Castano, "Computing alpha mipmaps", 2010). Averaged alpha falls under the cut where a
+   part is thinner than a texel, so a pylon's lattice, a lamp post or a fence's wire went missing a few levels down and the
+   impostor lost look with distance (props sweep: street light 95 at its gate, 53 at 4x). ?covmips=0: the GPU's plain mips */
+const COVERAGE_MIPS = new URLSearchParams(globalThis.location?.search || "").get("covmips") !== "0";
+
+function coverageMips(src, W, cell, cut) {
+    const levels = [{ data: src, width: W, height: W }];
+    let prev = Float32Array.from(src), w = W, c = cell;
+    const cov0 = new Float32Array((W / cell) ** 2), nc = W / cell, k0 = cut * 255;
+    for (let j = 0; j < nc; j++) for (let i = 0; i < nc; i++) { let n = 0;
+        for (let y = 0; y < cell; y++) for (let x = 0; x < cell; x++) if (src[((j * cell + y) * W + i * cell + x) * 4 + 3] > k0) n++;
+        cov0[j * nc + i] = n / (cell * cell); }
+    while (w > 1) {
+        const w2 = w >> 1, raw = new Float32Array(w2 * w2 * 4);
+        for (let y = 0; y < w2; y++) for (let x = 0; x < w2; x++) for (let ch = 0; ch < 4; ch++) {
+            const at = (xx, yy) => prev[(yy * w + xx) * 4 + ch];
+            raw[(y * w2 + x) * 4 + ch] = (at(2 * x, 2 * y) + at(2 * x + 1, 2 * y) + at(2 * x, 2 * y + 1) + at(2 * x + 1, 2 * y + 1)) / 4; }
+        w = w2; c = Math.max(1, c >> 1); prev = raw;
+        const out = new Uint8Array(w * w * 4);
+        for (let q = 0; q < raw.length; q++) out[q] = Math.min(255, Math.round(raw[q]));
+        if (c >= 2) for (let j = 0; j < nc; j++) for (let i = 0; i < nc; i++) {
+            const want = cov0[j * nc + i]; if (want <= 0) continue;
+            const frac = (s) => { let n = 0; for (let y = 0; y < c; y++) for (let x = 0; x < c; x++) if (raw[((j * c + y) * w + i * c + x) * 4 + 3] * s > k0) n++; return n / (c * c); };
+            let lo = 0.5, hi = 8; for (let it = 0; it < 12; it++) { const mid = (lo + hi) / 2; if (frac(mid) < want) lo = mid; else hi = mid; }
+            const s = hi; for (let y = 0; y < c; y++) for (let x = 0; x < c; x++) { const q = ((j * c + y) * w + i * c + x) * 4 + 3; out[q] = Math.min(255, Math.round(raw[q] * s)); }
+        }
+        levels.push({ data: out, width: w, height: w });
+    }
+    return levels;
 }
 function writeCell(a, nb, big, ss, px, ci, cj, W, albedo, normal) {
     for (let y = 0; y < px; y++) for (let x = 0; x < px; x++) {
@@ -171,18 +210,26 @@ async function florasynthImpostor(url) {
    cards, each card the impostor of the baked plant moved and scaled; null: the mesh's own transform places it */
 /* yaw (town/, 8 Dec): a float node, each instance's turn about up (radians); the views are read in the turned frame and
    the card and normals turned back (quad cards only) */
+/* yaw: a turn about up per instance (a float node), or a whole rotation { toL, toW } (world to the baked frame and back:
+   a rigged weapon's matrix, read from the same instance data the mesh draws with) */
 function impostorMaterial(I, mode, ao, shape = "quad", inst = null, yaw = null) {
-    const yc = yaw ? cos(yaw) : null, ys = yaw ? sin(yaw) : null;
-    const toL = (d) => (yaw ? vec3(d.x.mul(yc).sub(d.z.mul(ys)), d.y, d.x.mul(ys).add(d.z.mul(yc))) : d);
-    const toW = (d) => (yaw ? vec3(d.x.mul(yc).add(d.z.mul(ys)), d.y, d.x.mul(ys).negate().add(d.z.mul(yc))) : d);
+    const rot = yaw && yaw.toL ? yaw : null, yc = yaw && !rot ? cos(yaw) : null, ys = yaw && !rot ? sin(yaw) : null;
+    const toL = (d) => (rot ? rot.toL(d) : yaw ? vec3(d.x.mul(yc).sub(d.z.mul(ys)), d.y, d.x.mul(ys).add(d.z.mul(yc))) : d);
+    const toW = (d) => (rot ? rot.toW(d) : yaw ? vec3(d.x.mul(yc).add(d.z.mul(ys)), d.y, d.x.mul(ys).negate().add(d.z.mul(yc))) : d);
     const N = I.N, uC = inst ? inst.xyz.add(toW(vec3(I.centre.x, I.centre.y, I.centre.z)).mul(inst.w)) : uniform(I.centre), uRad = inst ? inst.w.mul(I.R) : uniform(I.R);
     const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.9, metalness: 0, alphaTest: 0.5 });
     const rightOf = (v) => { const r = cross(vec3(0, 1, 0), v); return select(dot(r, r).greaterThan(1e-8), normalize(r), vec3(1, 0, 0)); };
     const camW = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)).xyz, camObj = yaw ? uC.add(toL(camW.sub(uC))) : camW;
-    const viewOf = () => { const v = camObj.sub(uC); return normalize(vec3(v.x, max(v.y, 0.0001), v.z)); };
+    const viewOf = () => { const v = camObj.sub(uC); return I.full ? normalize(v) : normalize(vec3(v.x, max(v.y, 0.0001), v.z)); };
     m.positionNode = Fn(() => { const v = viewOf(), r = rightOf(v), u = cross(v, r); return uC.add(toW(r.mul(positionGeometry.x).add(u.mul(positionGeometry.y))).mul(uRad)); })();
-    const fold = (d) => { const q = d.xz.div(abs(d.x).add(abs(d.y)).add(abs(d.z))); return vec2(q.x.add(q.y), q.x.sub(q.y)); };
-    const unfold = (c) => { const e = c.div(N - 1).mul(2).sub(1), p = vec2(e.x.add(e.y), e.x.sub(e.y)).mul(0.5); return normalize(vec3(p.x, max(float(1).sub(abs(p.x)).sub(abs(p.y)), 0), p.y)); };
+    let fold = (d) => { const q = d.xz.div(abs(d.x).add(abs(d.y)).add(abs(d.z))); return vec2(q.x.add(q.y), q.x.sub(q.y)); };
+    let unfold = (c) => { const e = c.div(N - 1).mul(2).sub(1), p = vec2(e.x.add(e.y), e.x.sub(e.y)).mul(0.5); return normalize(vec3(p.x, max(float(1).sub(abs(p.x)).sub(abs(p.y)), 0), p.y)); };
+    if (I.full) {   /* the full octahedron (unfoldFullJS) */
+        fold = (d) => { const n = d.div(abs(d.x).add(abs(d.y)).add(abs(d.z)));
+            return select(n.y.greaterThanEqual(0), n.xz, vec2(float(1).sub(abs(n.z)).mul(sign(n.x)), float(1).sub(abs(n.x)).mul(sign(n.z)))); };
+        unfold = (c) => { const e = c.div(N - 1).mul(2).sub(1), y = float(1).sub(abs(e.x)).sub(abs(e.y)), lo = y.lessThan(0);
+            return normalize(vec3(select(lo, float(1).sub(abs(e.y)).mul(sign(e.x)), e.x), y, select(lo, float(1).sub(abs(e.x)).mul(sign(e.y)), e.y))); };
+    }
     const cam = camObj, ray = toL(positionLocal.sub(camW)), v0 = viewOf();
     const g = fold(v0).mul(0.5).add(0.5).mul(N - 1), base = clamp(floor(g), 0, N - 2), f = g.sub(base), lower = f.x.add(f.y).lessThan(1);
     const cA = select(lower, base, base.add(1)), cB = base.add(vec2(1, 0)), cC = base.add(vec2(0, 1));

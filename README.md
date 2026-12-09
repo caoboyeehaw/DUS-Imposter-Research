@@ -219,6 +219,34 @@ its shadow at the real surface, from a depth channel baked with the normals).
 The per-pixel error (gamma space) falls from 0.058-0.062 to 0.038-0.042. The rest is shape, not light: the box shows
 the roof's side on its upper walls.
 
+**A lab bug that hid the real houses (fixed 9 Dec).** three r186 culls a BatchedMesh's draw list per camera into one
+indirect texture, and under WebGPU the main pass drew the *near shadow camera's* list, a 300 m square. From the RTS
+pose the L1 houses beyond it were not drawn at all (584 marked visible, 26 drawn), so "the model" on screen was partly
+missing and partly the game's plain box with its record colours. The batches now draw the set `apply()` culls.
+Measured again after the fix, L1 against every building as its lit box (`allbaked`, `?texgate=0`), with no ground or sky:
+
+| Lit box vs L1 | Low | RTS | Far |
+|---|---|---|---|
+| Mean R / G / B | 98 / 97 / 97 % | 101 / 102 / 101 % | 94 / 94 / 95 % |
+| Mean OKLab colour difference (x100) | 3.0 | 3.1 | 3.9 |
+| Of which hue and saturation | 0.5 | 0.5 | 0.7 |
+
+**The box's shape: walls to the eaves and the roof's two slopes** (`?shape=box` the old box). A pitched building's
+picture was taken on 4 full-height walls and a flat lid, so its roof was painted on the upper walls. The pictures are
+now taken on the game's own plain-box shape (TileCoarseGeometry): the long walls stop at the eaves, the roof gets its
+two slopes, and the gable ends stay full height with the triangle's corners transparent. That is 6 faces instead of 5,
+about two more triangles a building, and the atlas size does not change.
+
+| L1 against | Brightness (low / RTS / far) | Pixel error | Outline overlap with L1 |
+|---|---|---|---|
+| Box | 0.91 / 0.90 / 0.92 | 0.037-0.039 | 0.86 / 0.80 / 0.92 |
+| **Walls + roof slopes** | **0.95 / 0.99 / 0.94** | **0.027-0.035** | **0.91 / 0.87 / 0.94** |
+
+**Where a picture may be drawn at all: its texel against the pixel.** The 1,000 buildings share one 4,096 px atlas at
+4 px a metre, so a texel is 25 cm. A picture drawn where a pixel covers less than that is magnified and looks soft,
+and that is only true past 352 m at 1080p. Every picture is now gated by it (`?texgate=0` off): nearer, the building
+keeps L1 or L2.
+
 **Impostors past the map's edge only** (building method `mapedge`, `?map=<m>`, default a 500 m square). Inside the
 map every building keeps the game's geometry chain (L1, L2, plain box). Outside it is drawn only as its lit box,
 which casts no live shadow; its shadow is the bake's, which still holds every building's L1. A red line marks the
@@ -229,7 +257,10 @@ edge, and the `edge` pose stands inside it looking out.
 | Game chain everywhere | 2.10 (1.83-4.54) | 3.78 (2.93-7.07) |
 | **Geometry inside, lit boxes outside** | **1.61** (1.28-2.13) | 3.90 (3.52-5.33) |
 
-Looking out over the edge it saves about a quarter. Looking at the middle there is nothing to save.
+Looking out over the edge it saved about a quarter, but that run drew boxes right at the edge. With the texel gate,
+every outside building within 352 m keeps geometry, and in this 800 m town that is all of them from the edge pose: the
+saving goes (3.35 against 3.38 ms, the machine busy). To draw boxes nearer the edge, the outside buildings need their
+own denser atlas: 8 px a metre (12.5 cm) is sharp from 176 m and costs four times the memory for those buildings.
 
 ### Props and the JLTV
 
@@ -277,6 +308,49 @@ Distances below are for this camera (42 degree view, 1,111 px tall): 0.035 m a p
 The props' own cast limit (260 m in the game) sits past the 150 m live band, so on the revamp maps it can be dropped to
 150 m with no visible change: past the band their shadow comes from the bake.
 
+### Impostor resolution: the switch must wait for the texel (9 Dec)
+
+The props' impostors switched in at a fixed 0.035 m a pixel (51 m), whatever their size. An impostor view covers
+the object's bounding sphere, so a texel is 2R / view px. The 34 m pylon used 128 px views, 26 cm a texel, and was
+shown from 51 m, where a pixel is 3.6 cm: **magnified about 7x**, the pop you see when it switches. The rule now, for
+every impostor in the lab: draw it only where one texel is no bigger than one pixel, and give kinds over 12 m across
+256 px views. The page logs the table at load.
+
+| Kind | Across | View | Texel | Impostor sharp from (1080p) |
+|---|---|---|---|---|
+| Car | 5.1 m | 128 px | 4.0 cm | 56 m |
+| Truck | 9.4 m | 128 px | 7.4 cm | 104 m |
+| Bus | 13.0 m | 256 px | 5.1 cm | 71 m |
+| Street light | 8.3 m | 128 px | 6.5 cm | 91 m |
+| Power pylon | 33.6 m | 256 px (was 128) | 13.1 cm | 185 m (was used from 51 m) |
+| Tree (lab) | | 256 / 128 px | | the chain's 100 m / 250 m, held back where they come too early |
+| Soldier's weapon | 0.9-1.3 m | 128 px | 0.7-1.0 cm | 15 m |
+| Building box | | atlas, 4 px a metre | 25 cm | 352 m |
+
+**The look by distance** (the tree method on one prop, 8 sides at 5 and 30 degrees up, against the near model; at a
+quarter, the gate itself, and 2 and 4 times it):
+
+| Kind | 3-view impostor: 0.25x / 1x / 2x / 4x | The game's far model at the same distances |
+|---|---|---|
+| Car | 95 / 97 / 92 / 86 | 92 / 92 / 92 / 92 |
+| Van | 96 / 96 / 91 / 83 | 84 |
+| Bus | 93 / 95 / 94 / 86 | 65-78 |
+| Truck | 94 / 94 / 89 / 81 | 87 |
+| Street light | 95 / 96 / 85 / 61 | 98 |
+| Fence | 86 / 80 / 74 / 60 | 95-98 |
+| Power pylon | 76 / 77 / 59 / 44 | 52-65 |
+
+- At its gate an impostor is as good as it gets (94-97 for solid props). Past 2x it loses contrast: it is a filtered
+  picture filtered again, where a multisampled mesh is filtered once. The game's far models hold steady, so for most
+  props they stay the better far level. The impostor wins only where the far model is poor (van, bus) and only up to 2x.
+- **Thin, open things** (pylon lattice, lamp post, fence wire) do badly as pictures at every distance. They now keep
+  their near model in the impostor methods, which is cheap for them (1,724 / 216 / 240 triangles).
+- **Coverage-preserving mips** (`app.js`, `?covmips=0` off): averaged alpha falls under the 0.5 cut where a part is
+  thinner than a texel, so lattices and wires vanished a few mip levels down. Each view's alpha is now rescaled per
+  level to keep the full picture's coverage (Castaño 2010): street light at 4x 53 to 60, fence 50 to 60.
+- Tried and dropped: alpha to coverage (street light at 4x fell to 51) and a negative mip bias (thin parts up, solid
+  ones down).
+
 ## Infantry and what it carries (`/infantry/`)
 
 The game's soldier (inf_desert_marine: 15 rigid pieces, LOD0 6,899 / LOD1 3,300 / LOD2 1,094 triangles) with a
@@ -285,39 +359,54 @@ game switches the body at 70 m and 260 m (`INF_RIG.lodM`); the rifle follows the
 one level. These models are **not in this repository**: they load from `local/infantry` and their source is not
 recorded, so no pictures of them are published here either.
 
+**How the game draws the weapon, and why an impostor of it costs no sync.** Black Tea's concern: the rig and the
+physical logic are tied to where the pieces sit, and syncing an impostor to them could eat the win. In the game (Monolith,
+9 Dec) the weapon is the rig's `RIFLE` piece: one welded geometry with one material (`EquipmentInfantryVisual.Mesh`,
+`_ugWeld`) in an instanced batch per rig, level and kit (`InfantryRigInstances.ts`). Every frame `infRigWriteMan` writes
+each man's pieces, the weapon's 4 x 4 matrix among them, from his presented pose (aim pitch about the pelvis, torso
+turn) into the batch of his level. The combat side never reads the drawn weapon: the muzzle and the hit capsules come
+from the simulation's accepted pose (`InfantryPhysicalPose`, `WORLD_INFANTRY_RIGS.Muzzle`).
+
+So the weapon impostor is **one more batch of the `RIFLE` piece**. Past the switch, the man's weapon matrix, already
+written once a frame, goes into the impostor batch instead of the mesh batch. The impostor reads its whole rotation
+from those 16 floats, so it turns, pitches and rolls with the rig. Its views cover the **full sphere**: a 10 x 10
+octahedral grid of 128 px views, because a pitched weapon is seen from below. The page does exactly this: every
+weapon is welded into one draw like the game's, every man raises and lowers his weapon, and the CPU column times the
+cull and the writes.
+
 **Look** (the tree method: one soldier, 8 sides at eye height and 8 at 35 degrees, 1080p pixel density, block SSIM
-against LOD0 body + LOD0 weapon; mean of the five kits):
+against LOD0 body + LOD0 weapon; the weapon aimed level, 0.3 up and 0.3 down in turn, reference and candidates from
+the same matrix; mean of the five kits):
 
 | Distance (soldier px tall) | LOD1 body + weapon | LOD2 body + weapon | **LOD0 body + weapon impostor** | Kit impostor, 3 views | Kit impostor, nearest view |
 |---|---|---|---|---|---|
-| 5 m (469) | 91.0 | 86.9 | **98.9** | 89.4 | 64.1 |
-| 15 m (163) | 91.6 | 87.9 | **99.2** | 88.7 | 71.2 |
-| 40 m (61) | 88.2 | 84.4 | **98.5** | 84.0 | 70.6 |
-| 80 m (30) | 85.3 | 83.3 | **97.7** | 77.7 | 69.4 |
-| 120 m (20) | 83.5 | 82.9 | **97.7** | 71.3 | 66.2 |
-| 180 m (13) | 79.3 | 77.9 | **97.5** | 67.2 | 64.7 |
-
-(Past 260 m a soldier is under 9 px and block SSIM stops meaning much; every candidate falls together.)
+| 5 m (472) | 91.1 | 86.9 | **98.3** | 83.9 | 60.6 |
+| 15 m (165) | 90.3 | 86.0 | **98.8** | 87.3 | 69.3 |
+| 40 m (61) | 87.3 | 83.2 | **97.8** | 82.3 | 69.1 |
+| 80 m (30) | 85.8 | 84.0 | **97.0** | 72.3 | 65.2 |
+| 120 m (20) | 82.9 | 82.0 | **96.5** | 68.9 | 63.8 |
+| 180 m (13) | 78.5 | 77.3 | **95.3** | 66.4 | 63.3 |
 
 **Cost**: 600 soldiers (120 of each kit) over a 500 m square, 1920 x 1080 at 4x MSAA, sun shadows within 350 m,
-5 interleaved rounds after a 60-frame warm-up, medians.
+5 interleaved rounds after a 60-frame warm-up, medians. The machine was busy during these runs: the LOD0 row is
+1.5x the earlier run's, so read the rows against each other, not against older numbers.
 
-| GPU ms | Close | Squad (12 m up) | RTS | Far |
+| GPU ms / CPU ms (cull + matrix writes) | Close | Squad (12 m up) | RTS | Far |
 |---|---|---|---|---|
-| LOD0 everything | 6.93 | 7.67 | 7.39 | 6.47 |
-| The game (body 70 / 260 m, weapon meshes) | 3.54 | 3.65 | 3.91 | 2.43 |
-| **The game's body levels, every weapon an impostor past 15 m** | **2.69** | **2.60** | **2.37** | **1.43** |
-| LOD0 < 70 m, whole-kit impostor beyond | 1.93 | 1.71 | 1.63 | 0.77 |
-| The same, nearest view only | 1.79 | 1.59 | 1.48 | 0.84 |
+| LOD0 everything | 10.1 / 0.2 | 9.6 / 0.2 | 12.1 / 0.3 | 12.2 / 0.3 |
+| The game (body 70 / 260 m, weapon meshes) | 5.9 / 0.2 | 7.8 / 0.2 | 6.4 / 0.3 | 4.9 / 0.3 |
+| **The game's levels, weapon impostor from 15 m** | **3.3 / 0.2** | **3.2 / 0.2** | **3.1 / 0.3** | **2.3 / 0.3** |
+| LOD0 < 70 m, whole-kit impostor beyond | 2.4 / 0.1 | 2.4 / 0.1 | 2.0 / 0.1 | 1.2 / 0.1 |
 
-- **Weapons as impostors**: an 8 x 8, 64 px impostor of the weapon alone (a 512 px atlas) scores 97.5-99 % at every distance
-  and cuts the crowd's GPU time by 24-41 %. The weapons cost far more than their size suggests: 1,400-1,850
-  triangles and up to six materials each, against a body LOD2 of 1,094.
-- **Whole-soldier impostors** are cheaper still (about half the game's cost), but they lose to the game's own LOD2
-  mesh on look from 40 m out (84.0 against 84.4 at 40 m, 71 against 83 at 120 m). They only belong where a soldier is a
-  few pixels tall, past 260 m.
-- A turned instance's impostor card now turns its centre with it (`app.js`), so a weapon held off the body's axis
-  stays in the hands.
+- **Weapon impostors follow the rig for free.** The CPU work is identical: one matrix a man a frame either way, into a
+  different batch. The look holds at 95-99 with the weapon moving. The crowd's GPU time is 44-56 % of the game's in
+  both runs of this build.
+- **Whole-kit impostors cannot follow the rig.** The weapon is baked in at one pose, so once he aims the kit impostor
+  is wrong even at 5 m (84). Together with its loss to LOD2 from 40 m, it only belongs past 260 m, where a soldier is
+  a few pixels tall.
+- **Porting.** The game's batches are built and written on the page's render thread; the simulation worker owns the
+  accepted pose. A port adds an impostor batch beside the RIFLE mesh batches and a full-sphere impostor material that
+  reads the instance matrix. Nothing new crosses threads.
 
 ## Run it
 
@@ -336,15 +425,16 @@ npm start            # http://127.0.0.1:8875/
 | `/lod-chain/similarity.html` | The distance sweep (table 1) and the per-kind cost (table 2), saved to `results/` |
 | `/foliage/` | Grass and shrubs: the game's method against impostor options (pick with the drop-downs; **Measure** times and scores them all) |
 | `/town/` | 1,000 game buildings: building levels and baked boxes, cascaded against near + baked shadows (drop-downs; **Measure**). `?layers=` picks what the world holds: `buildings`, `props`, `units`, `trees`, `shrubs`, `grass` (comma list) or `all`; `?pose=`, `?building=`, `?shadow=`, `?prop=`, `?unit=` set the starting view and methods |
-| `/infantry/` | 600 soldiers with rifles, launchers and machine guns: the game's levels, weapon impostors, whole-kit impostors (**Similarity sweep**, **Measure cost**; needs `local/infantry`) |
+| `/infantry/` | 600 soldiers with rifles, launchers and machine guns aiming up and down: the game's levels, rig-driven weapon impostors, whole-kit impostors (**Similarity sweep**, **Measure cost**; needs `local/infantry`) |
 | `/findings.html` | The full write-up with charts, including the in-game numbers |
 
 `window.__ab()` on `/lod-chain/` runs the interleaved Huang / Claude timing.
 
 **The camera** (`fly.js`, the same in every world): drag to look; **W / S** fly along the view, so looking down and
 pressing W lowers the camera; **A / D** sideways; **Space / E** up, **Q / C** down; **Shift** x5, **Alt** x0.2; the
-**wheel** sets the base speed; **G** switches to level walk (W / S keep the height). The pose list still jumps to a
-fixed view.
+**wheel**, the keys **1-6** (2 / 10 / 40 / 150 / 500 / 1,500 m/s) or the **speed box** at the bottom right (presets
+and a slider to 3,000 m/s) set the base speed; **G** switches to level walk (W / S keep the height). The pose list still
+jumps to a fixed view. Every page shows its frames a second, mean and worst frame time at the top right (`fps.js`).
 
 **The tree.** By default the pages draw a procedural broadleaf generated in `tree-source.js` (LOD0 and LOD1, no
 outside assets), so your numbers will differ from the tables above. To use your own tree, add
@@ -361,7 +451,7 @@ redistribution.
 - `foliage/foliage.js`: the grass (the game's patch walk and card shader, kept-card blocks, clump impostors) and the
   shrubs (three mesh levels, instanced impostors)
 - `town/town.js`: the town (the game's building levels, the baked box atlas, the baked sun shadow and the near live map)
-- `index.html`: the hub; `fly.js`: the free camera every world uses
+- `index.html`: the hub; `fly.js`: the free camera every world uses; `fps.js`: the frame counter
 - `foliage/cover.js`: the grass cards, shrub mesh levels and instanced impostor cards (the foliage page and the town)
 - `infantry/infantry.js`: the soldiers, their weapons, the look sweep and the crowd cost
 - `town/kinds.js`: props and vehicles (GLB and the game's `.btx` textures, near / far levels, turned impostors)

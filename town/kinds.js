@@ -74,9 +74,12 @@ export async function makeKind(renderer, scene, spec, cap, log) {
     const far = spec.far ? await loadModel(spec.far, map) : null, mid = spec.mid ? await loadModel(spec.mid, map) : null;
     const g0 = near[0].g; g0.computeBoundingSphere(); const box = new THREE.Box3(); for (const p of near) { p.g.computeBoundingBox(); box.union(p.g.boundingBox); }
     const sphere = box.getBoundingSphere(new THREE.Sphere());
-    const I = await bake(renderer, { parts: near.map((p) => ({ g: p.g, map: p.mat.map, cut: 0.5, colour: p.mat.color })), sphere }, 8, spec.px || 128, 2);
+    /* the view size: 256 px for anything over 12 m across (a pylon, a bus), 128 below; one texel covers 2R / px metres and
+       the town draws the impostor only where that is no bigger than a pixel (texM) */
+    const px = spec.px || (sphere.radius > 6 ? 256 : 128);
+    const I = await bake(renderer, { parts: near.map((p) => ({ g: p.g, map: p.mat.map, cut: 0.5, colour: p.mat.color })), sphere }, 8, px, 2);
     log?.(`${spec.key}: ${Math.round(tris(near))} / ${mid ? Math.round(tris(mid)) + " / " : ""}${far ? Math.round(tris(far)) : "-"} triangles, ${box.max.y.toFixed(1)} m tall`);
-    return { spec, box, sphere, h: box.max.y, tris: [tris(near), mid ? tris(mid) : 0, far ? tris(far) : 0],
+    return { spec, box, sphere, h: box.max.y, px, texM: 2 * sphere.radius / px, I, models: { near, far }, tris: [tris(near), mid ? tris(mid) : 0, far ? tris(far) : 0],
         near: levelDraw(scene, near, cap), mid: mid ? levelDraw(scene, mid, cap) : null, far: far ? levelDraw(scene, far, cap) : null,
         three: impostorDraw(scene, I, "three", cap), snap: impostorDraw(scene, I, "snap", cap),
         /* the near model's triangles in world space for every placed instance (the shadow bake) */
