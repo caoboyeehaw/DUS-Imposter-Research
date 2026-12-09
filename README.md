@@ -147,6 +147,58 @@ rounds, median GPU ms. "Look" is frame block SSIM against the reference.
 These are procedural stand-ins. The game's grass uses a Megascans card atlas, and its shrubs are its own species, so
 the costs carry over but the exact look numbers will move.
 
+## Buildings and baked shadows (`/town/`)
+
+1,000 real buildings: the part of the game's Bakhmut map nearest its centre (798 m across). They come out of the game's
+own tile-worker generator with their near level (L1, 362k triangles in all) and far level (L2, 83k). Measured like
+the trees: 1920 x 1080 at 4x MSAA, 7 interleaved rounds, medians. Look is compared against every building at L1 under a
+whole-town baked shadow.
+
+**Buildings: why not impostors.** Every building is unique, so a tree-style octahedral impostor would need its own
+64-view atlas per building, about 1 MB each. The candidate tested instead is a **baked box**: each building's four
+walls and roof photographed once into a shared 4096 px atlas (3.2 px a metre), drawn as a 10-triangle box, cut out by
+alpha and lit by baked normals. It bakes in about 1.5 s on the device.
+
+| GPU ms | Ground | 30 m up | RTS (160 m) | Far (900 m out) |
+|---|---|---|---|---|
+| All at L1 | 1.49 | 1.63 | 1.61 | 1.48 |
+| Game levels (L1 < 0.35 m/px, L2 < 0.6, plain box past that) | 1.46 | 1.50 | 1.15 | **0.52** |
+| Baked box past 0.35 m/px | 1.55 | 1.42 | 1.36 | 0.70 |
+| Baked box everywhere | 2.96 | 2.83 | 1.91 | 0.70 |
+
+- Building meshes are cheap: 362k triangles is nothing to a GPU. A cut-out, textured box costs more per pixel than the
+  triangles it saves, so the baked box is slower at every distance. Up close it also looks worse (84 % look).
+- The game's own chain is already the right one. The baked box only wins on look at the far view (99.3 % against
+  97.6 % for the plain box), for +0.1 ms.
+- **Verdict:** no building impostors. Keep the game's L1 / L2 / plain-box chain.
+
+**Shadows.** The game uses 3 cascaded shadow maps of 2048 px, reaching at least 600 m. On the revamp maps the sun is
+fixed, so the static world's shadow can be baked once. Tested: one live 2048 px map over the 300 m around the camera,
+and past it every building's shadow from an 8192 px depth map baked once (12 cm a texel, a 16-bit map read with one
+hardware compare, which filters 2 x 2), crossfaded over 120-150 m.
+
+| Shadows (game building levels) | Ground | 30 m up | RTS | Far | Look, RTS |
+|---|---|---|---|---|---|
+| None | 0.96 | 0.99 | 0.80 | 0.37 | 95.0 % |
+| 3 cascades to 1,000 m (the game's way) | 1.46 | 1.50 | 1.15 | 0.52 | 97.4 % |
+| **Live 150 m + baked beyond** | **1.28** | **1.26** | **1.09** | 0.53 | **99.8 %** |
+| Baked only | 1.34 | 1.31 | 1.15 | 0.52 | 99.8 % |
+
+- Live near + baked far is 5-16 % cheaper than the cascades and looks better. The cascades leave out whatever is
+  past their reach and between their splits (2 % of the RTS frame); the bake covers the whole map.
+- The CPU saving is larger than the GPU one: static casters stop being drawn into shadow maps every frame. Only what
+  is within 150 m is drawn live.
+- The bake's read must be cheap. With 9 plain reads of a 32-bit map it cost as much as the cascades; one compare read
+  of a 16-bit map fixed that.
+- Fixed bands that work: live shadow to 150 m, crossfade 120-150 m, bake beyond.
+
+| RTS, 3 cascades | RTS, live 150 m + bake | Baked box everywhere (30 m up) | L1 everywhere (30 m up) |
+|---|---|---|---|
+| ![csm](docs/town-rts-csm.jpg) | ![near+bake](docs/town-rts-nearbake.jpg) | ![baked box](docs/town-low-allbaked.jpg) | ![L1](docs/town-low-L1.jpg) |
+
+The buildings are drawn with their vertex colours only. The game's facade shader (windows, materials) is not ported,
+so costs carry over and exact look numbers will move.
+
 ## Run it
 
 Needs Node 18+ and a browser with WebGPU (Chrome or Edge).
@@ -162,6 +214,7 @@ npm start            # http://127.0.0.1:8875/
 | `/lod-chain/` | A 32 x 32 forest with the two LOD chains. Press **T** to toggle between them; **WASD** to move, Q/E to go down/up, Shift to go faster, drag to look; the cursor shows each tree's distance and tier; **Measure** times every chain |
 | `/lod-chain/similarity.html` | The distance sweep (table 1) and the per-kind cost (table 2), saved to `results/` |
 | `/foliage/` | Grass and shrubs: the game's method against impostor options (pick with the drop-downs; **Measure** times and scores them all) |
+| `/town/` | 1,000 game buildings: building levels and baked boxes, cascaded against near + baked shadows (drop-downs; **Measure**) |
 | `/findings.html` | The full write-up with charts, including the in-game numbers |
 
 `window.__ab()` on `/lod-chain/` runs the interleaved Huang / Claude timing.
@@ -180,6 +233,8 @@ redistribution.
 - `lod-chain/similarity.js`: the distance sweep
 - `foliage/foliage.js`: the grass (the game's patch walk and card shader, kept-card blocks, clump impostors) and the
   shrubs (three mesh levels, instanced impostors)
+- `town/town.js`: the town (the game's building levels, the baked box atlas, the baked sun shadow and the near live map)
+- `assets/town-bakhmut.bin`: the 1,000 buildings (see `assets/README.md` for its licence)
 - `tree-source.js`: the procedural tree and shrub
 - `results/`: the JSON results of the runs above
 

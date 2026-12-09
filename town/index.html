@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>DUS impostor research - town</title>
+<style>
+html,body{margin:0;background:#0f1013;color:#ddd;font:13px system-ui;overflow:hidden}
+#bar{position:absolute;left:0;right:0;top:0;z-index:3;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;background:#15171cdd}
+#bar select,#bar button{background:#262a33;color:#eee;border:1px solid #3a3f4a;border-radius:5px;padding:5px 8px;font:13px system-ui}
+#bar a{color:#84b9f3}
+#hud{position:absolute;left:10px;top:52px;font:12px Consolas,monospace;white-space:pre;z-index:2;background:#000b;padding:6px 9px}
+#log{position:absolute;left:10px;bottom:10px;font:12px Consolas,monospace;white-space:pre;z-index:2;background:#000b;padding:6px 9px;max-height:45vh;overflow:auto}
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "/vendor/three/build/three.webgpu.js",
+  "three/webgpu": "/vendor/three/build/three.webgpu.js",
+  "three/tsl": "/vendor/three/build/three.tsl.js",
+  "three/addons/": "/vendor/three/examples/jsm/"
+} }
+</script>
+<script>globalThis.TREE_TEST_LIB = true;</script>
+</head><body>
+<div id="bar"><b>Town</b>
+<select id="building"></select><select id="shadow"></select><select id="pose"></select>
+<button id="measure">Measure</button><a href="/">Lab</a><a href="/lod-chain/">LOD chain</a><a href="/foliage/">Grass and shrubs</a></div>
+<div id="hud"></div><div id="log"></div>
+<script type="module" src="town.js"></script>
+</body></html>
