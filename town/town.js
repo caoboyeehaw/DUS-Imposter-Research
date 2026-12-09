@@ -24,7 +24,7 @@
      none      no shadows */
 import * as THREE from "three";
 import { Fn, texture, vec2, vec3, vec4, float, uniform, uv, normalize, transformNormalToView, positionWorld, normalWorld,
-    cameraPosition, distance, smoothstep, mix, step, max, If } from "three/tsl";
+    cameraPosition, distance, smoothstep, mix, step, max, If, length, pow, clamp } from "three/tsl";
 import { CSMShadowNode } from "three/addons/csm/CSMShadowNode.js";
 import { makeKind } from "./kinds.js";
 import { bake, gltfTree, impostorMaterial, lookSsim, treeMask, boxOf } from "../app.js";
@@ -44,6 +44,7 @@ const DEPTH_M = 64;
 /* ?map=<m>: the playable map, a square this wide round the town's middle (default 500 m); the "mapedge" building method
    keeps the game's geometry chain inside it and draws only baked boxes outside it (the scenery past the map's edge) */
 const MAP_M = +(Q.get("map") || 500);   /* the baked box's depth channel: 0 - 64 m behind a face, 25 cm steps */
+const LIM_G = [0.07, 0.22];   /* the grass cards' thinning, metres a pixel (the patch walk's LIM) */
 const MPP = [0.35, 0.6, 2.0, 5.0], DENS = +(Q.get("dens") || 4), ATLAS = 4096, NEAR_SHADOW = +(Q.get("near") || 150);
 const SUN = (() => { const a = 60 * Math.PI / 180, e = 45 * Math.PI / 180; return new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)); })();
 const lin = (c) => { const s = c / 255; return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; };
@@ -271,11 +272,50 @@ async function main() {
         log(`shrubs: ${list.length}, ${sh.map((m) => Math.round(m.tris)).join(" / ")} triangles`);
     }
     if (LAYERS.has("grass")) {
-        const d = grassDraw(tuftTexture(), false), blocked = new Set(), i0 = Math.floor((box3.min.x - 60) / PATCH), i1 = Math.floor((box3.max.x + 60) / PATCH),
+        const tuft = tuftTexture(), d = grassDraw(tuft, false), blocked = new Set(), i0 = Math.floor((box3.min.x - 60) / PATCH), i1 = Math.floor((box3.max.x + 60) / PATCH),
             j0 = Math.floor((box3.min.z - 60) / PATCH), j1 = Math.floor((box3.max.z + 60) / PATCH);
         for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) if (!clear((i + 0.5) * PATCH, (j + 0.5) * PATCH, 0)) blocked.add(i * 4096 + j);
         scene.add(d.mesh); cover.grass = { d, blocked, i0, i1, j0, j1 };
         log(`grass: ${(i1 - i0 + 1) * (j1 - j0 + 1) - blocked.size} patches of ${PATCH} m (${blocked.size} under buildings left out)`);
+        /* ---- the ground truth (9 Dec): "truth" draws every patch at LOD0 (all 440 cards, no thinning) to the horizon - what
+           the field is. "baked" keeps the game's patch walk and gives the ground under and past it the field's own look:
+           the grass layer photographed once (unlit card colour and how much of the ground the cards cover), as seen from
+           BAKE_ELEV degrees up (the cards sheared along that view, a camera straight down), into one GB px half-float picture
+           over the whole field. Its mips are the coarser layers, so the levels meet without a seam. The ground then lays
+           the grass colour over its own by the coverage for its own view: cards are near-vertical, so the gaps close with
+           the path through the layer, 1 - (1 - c)^(cot view / cot BAKE_ELEV) (Beer-Lambert), and only as much as the live
+           cards have faded there (the cards' own fade, 1 - smoothstep(0.15, 0.6, share)) - so live and baked add to the
+           same field ---- */
+        const GB = 4096, TILES = 4, BAKE_ELEV = 30, COT0 = 1 / Math.tan(BAKE_ELEV * Math.PI / 180);
+        cover.grass.truth = grassDraw(tuft, false, 20000); cover.grass.truth.mesh.visible = false; scene.add(cover.grass.truth.mesh);
+        const bakeD = grassDraw(tuft, false, PATCH_CAP, { cot: COT0 }), bs = new THREE.Scene(); bs.add(bakeD.mesh);
+        const X0 = i0 * PATCH, Z0 = j0 * PATCH, SG = Math.max(i1 - i0 + 1, j1 - j0 + 1) * PATCH, tS = SG / TILES, tp = GB / TILES;
+        const rtG = new THREE.RenderTarget(GB, GB, { type: THREE.HalfFloatType, depthBuffer: true, samples: 4, generateMipmaps: false });
+        rtG.texture.minFilter = THREE.LinearMipmapLinearFilter; rtG.texture.magFilter = THREE.LinearFilter; rtG.texture.colorSpace = THREE.NoColorSpace; rtG.texture.anisotropy = 8;
+        const oc = new THREE.OrthographicCamera(-tS / 2, tS / 2, tS / 2, -tS / 2, 1, 400), tg0 = performance.now();
+        renderer.setRenderTarget(rtG); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.autoClear = false;
+        for (let ti = 0; ti < TILES; ti++) for (let tj = 0; tj < TILES; tj++) {
+            const cx = X0 + (ti + 0.5) * tS, cz = Z0 + (tj + 0.5) * tS, list = [];
+            for (let i = Math.floor((cx - tS / 2 - 2) / PATCH); i <= Math.floor((cx + tS / 2 + 2) / PATCH); i++)
+                for (let j = Math.floor((cz - tS / 2 - 2) / PATCH); j <= Math.floor((cz + tS / 2 + 4) / PATCH); j++)
+                    if (i >= i0 && i <= i1 && j >= j0 && j <= j1 && !blocked.has(i * 4096 + j)) list.push({ x0: i * PATCH, z0: j * PATCH, share: 1, key: (i + 512) + (j + 512) * 1024 });
+            bakeD.set(list.slice(0, PATCH_CAP));
+            oc.position.set(cx, 200, cz); oc.up.set(0, 0, -1); oc.lookAt(cx, 0, cz); oc.updateMatrixWorld();
+            rtG.viewport.set(ti * tp, tj * tp, tp, tp); rtG.scissor.set(ti * tp, tj * tp, tp, tp); rtG.scissorTest = true;
+            renderer.setRenderTarget(rtG); renderer.render(bs, oc);
+        }
+        rtG.scissorTest = false; rtG.viewport.set(0, 0, GB, GB); rtG.scissor.set(0, 0, GB, GB);
+        rtG.texture.generateMipmaps = true; renderer.setRenderTarget(rtG); renderer.render(new THREE.Scene(), oc);
+        renderer.setRenderTarget(null); renderer.autoClear = true; renderer.setClearColor(0x000000, 1); bakeD.mesh.geometry.dispose();
+        log(`grass layer baked: ${SG.toFixed(0)} m square into ${GB} px (${(SG / GB * 100).toFixed(1)} cm a texel, sharp from ${(SG / GB / PXA).toFixed(0)} m), as from ${BAKE_ELEV} degrees, in ${((performance.now() - tg0) / 1000).toFixed(1)} s, ${(GB * GB * 8 * 4 / 3 / 1e6).toFixed(0)} MB`);
+        const uv0 = vec2(positionWorld.x.sub(X0).div(SG), positionWorld.z.sub(Z0).div(SG)), gb = texture(rtG.texture, uv0);
+        const inside = step(0, uv0.x).mul(step(uv0.x, 1)).mul(step(0, uv0.y)).mul(step(uv0.y, 1)), c = clamp(gb.a, 0, 0.999).mul(inside), G = gb.rgb.div(max(gb.a, 0.001));
+        const cotV = length(positionWorld.xz.sub(cameraPosition.xz)).div(max(cameraPosition.y.sub(positionWorld.y), 0.05));
+        const cov = float(1).sub(pow(float(1).sub(c), cotV.div(COT0))), mpp = distance(positionWorld, cameraPosition).mul(PXA);
+        const share = clamp(float(1).sub(mpp.sub(LIM_G[0]).div(LIM_G[1] - LIM_G[0])), 0, 1), w = float(1).sub(smoothstep(0.15, 0.6, share));
+        cover.grass.uBake = uniform(0);
+        const soil = ground.material.color.clone();
+        ground.material.colorNode = mix(vec3(soil.r, soil.g, soil.b), G, cov.mul(w).mul(cover.grass.uBake));
     }
     const coverDraws = [cover.trees, cover.shrubs].filter(Boolean).flatMap((c) => Object.values(c.d)).concat(cover.grass ? [cover.grass.d] : []);
 
@@ -375,8 +415,8 @@ async function main() {
         uMode.value = Math.max(0, mode);
     }
     const METHODS = { building: ["L1", "game", "bakedbox", "bakedbox2", "boxnear", "allbaked", "mapedge"], shadow: ["csm", "near+bake", "bake", "none"],
-        prop: ["full", "game", "imp", "impsnap", "none"], unit: ["lod0", "game", "chain", "imp", "none"] };
-    const state = { building: "game", shadow: "csm", prop: "game", unit: "game" }, stats = {};
+        prop: ["full", "game", "imp", "impsnap", "none"], unit: ["lod0", "game", "chain", "imp", "none"], grass: ["game", "truth", "baked"] };
+    const state = { building: "game", shadow: "csm", prop: "game", unit: "game", grass: "game" }, stats = {};
     for (const k of Object.keys(state)) if (METHODS[k].includes(Q.get(k))) state[k] = Q.get(k);
     /* a kind's level per instance. props (the game): near model < 0.035 m a pixel, far model to 0.35 (big kinds 0.6), casting
        < 0.18; imp: impostor 3 views + depth < 0.1, nearest view beyond; impsnap: nearest view past the near model.
@@ -416,7 +456,12 @@ async function main() {
                 if (px < 2) continue; sph.center.set(s.x, h * 0.5, s.z); sph.radius = h * 0.75; if (!frustum.intersectsSphere(sph)) continue;
                 L[px >= 24 ? "lod0" : px >= 7 ? "lod1" : "lod2"].push([s.x, 0, s.z, s.s]); }
             stats.shrubs = Object.entries(L).map(([k, l]) => { cover.shrubs.d[k].set(l); cover.shrubs.d[k].mesh.visible = l.length > 0; return l.length; }); }
-        if (cover.grass) { const G = cover.grass, list = [];
+        if (cover.grass && state.grass === "truth") { const G = cover.grass, list = [];
+            for (let i = G.i0; i <= G.i1; i++) for (let j = G.j0; j <= G.j1; j++) { if (G.blocked.has(i * 4096 + j)) continue;
+                pbox.min.set(i * PATCH - 3, 0, j * PATCH - 3); pbox.max.set(i * PATCH + PATCH + 3, 2, j * PATCH + PATCH + 3); if (!frustum.intersectsBox(pbox)) continue;
+                list.push({ x0: i * PATCH, z0: j * PATCH, share: 1, key: (i + 512) + (j + 512) * 1024 }); }
+            list.length = Math.min(list.length, 20000); G.truth.set(list); G.truth.mesh.visible = list.length > 0; G.d.mesh.visible = false; G.uBake.value = 0; stats.grass = list.length; }
+        else if (cover.grass) { const G = cover.grass, list = []; G.truth.mesh.visible = false; G.uBake.value = state.grass === "baked" ? 1 : 0;
             for (let i = Math.max(G.i0, Math.floor((cx - REACH) / PATCH)); i <= Math.min(G.i1, Math.floor((cx + REACH) / PATCH)); i++)
                 for (let j = Math.max(G.j0, Math.floor((cz - REACH) / PATCH)); j <= Math.min(G.j1, Math.floor((cz + REACH) / PATCH)); j++) {
                     if (G.blocked.has(i * 4096 + j)) continue;
@@ -457,11 +502,12 @@ async function main() {
     const POSES = { edge: [[ctr.x, 25, ctr.z + MAP_M / 2 - 30], Math.PI, -0.08], ground: [[ctr.x, 1.7, ctr.z + RAD * 0.95], 0, 0], low: [[ctr.x, 30, ctr.z + RAD * 1.15], 0, -0.12], rts: [[ctr.x, 160, ctr.z + RAD * 1.1], 0, -0.4], far: [[ctr.x, 80, ctr.z + RAD * 2.4], 0, -0.07] };
     const fly = flyCamera(camera, renderer.domElement, { speed: 25 });
     const pose = (k) => { const [p, y, pt] = POSES[k]; fly.to(p, y, pt); };
-    for (const [id, list] of [["building", METHODS.building], ["shadow", METHODS.shadow], ["prop", METHODS.prop], ["unit", METHODS.unit], ["pose", Object.keys(POSES)]]) {
+    for (const [id, list] of [["building", METHODS.building], ["shadow", METHODS.shadow], ["prop", METHODS.prop], ["unit", METHODS.unit], ["grass", METHODS.grass], ["pose", Object.keys(POSES)]]) {
         $(id).innerHTML = list.map((k) => `<option value="${k}">${id}: ${k}</option>`).join("");
         $(id).onchange = () => { if (id === "pose") pose($(id).value); else state[id] = $(id).value; $(id).blur(); };
     }
-    for (const k of ["building", "shadow", "prop", "unit"]) $(k).value = state[k];
+    for (const k of ["building", "shadow", "prop", "unit", "grass"]) $(k).value = state[k];
+    if (!cover.grass) $("grass").style.display = "none";
     pose(POSES[Q.get("pose")] ? Q.get("pose") : "rts"); $("pose").value = POSES[Q.get("pose")] ? Q.get("pose") : "rts";
     addEventListener("resize", () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); for (const c of csmNodes) if (c.camera) c.updateFrustums(); });
 
@@ -499,6 +545,47 @@ async function main() {
     /* ---- the props' look by distance (the tree method): one of a kind at the origin, 8 sides at 5 and 30 degrees up,
        1080p density, block SSIM against the near model; distances a quarter, half, 1, 2 and 4 times where the impostor's
        texel reaches a pixel ---- */
+    /* ---- the ground against its truth (9 Dec): each pose drawn with the grass as truth, game and baked; every pixel binned
+       by the distance at which its ray meets the ground; per band the mean colour's OKLab difference from the truth (x100)
+       and the mean over 8 x 8 px blocks (local look); the step between neighbouring bands is where a seam shows ---- */
+    async function groundCompare(poses = ["ground", "low", "rts", "far"]) {
+        if (!cover.grass) return null;
+        busy = true; const Wc = 960, Hc = 540, rtc = new THREE.RenderTarget(Wc, Hc, { type: THREE.HalfFloatType, depthBuffer: true, samples: 4 });
+        const cam = camera.clone(); cam.aspect = Wc / Hc; cam.updateProjectionMatrix();
+        const h2f = (h) => { const sg = h & 0x8000 ? -1 : 1, e = (h >> 10) & 31, fr = h & 1023; return sg * (e === 0 ? fr / 1024 * 2 ** -14 : 2 ** (e - 15) * (1 + fr / 1024)); };
+        const lab = (r, g, b) => { r = Math.max(r, 0); g = Math.max(g, 0); b = Math.max(b, 0); const l = Math.cbrt(0.4122 * r + 0.5363 * g + 0.0514 * b), m = Math.cbrt(0.2119 * r + 0.6807 * g + 0.1074 * b), q = Math.cbrt(0.0883 * r + 0.2817 * g + 0.63 * b);
+            return [0.2105 * l + 0.7936 * m - 0.0041 * q, 1.978 * l - 2.4286 * m + 0.4506 * q, 0.0259 * l + 0.7828 * m - 0.8087 * q]; };
+        const BANDS = [0, 25, 50, 100, 200, 300, 450, 700, 1e9], keep = state.grass, out = {};
+        try { for (const pk of poses) {
+            const [p, y, pt] = POSES[pk]; cam.position.set(...p); cam.rotation.set(pt, y, 0, "YXZ"); cam.updateMatrixWorld();
+            const band = new Int8Array(Wc * Hc).fill(-1), v = new THREE.Vector3();
+            for (let py = 0; py < Hc; py++) for (let px = 0; px < Wc; px++) { v.set((px + 0.5) / Wc * 2 - 1, 1 - (py + 0.5) / Hc * 2, 0.5).unproject(cam).sub(cam.position).normalize();
+                if (v.y >= -1e-4) continue; const t = -cam.position.y / v.y; let b = 0; while (t >= BANDS[b + 1]) b++; band[py * Wc + px] = b; }
+            const frames = {};
+            for (const g of ["truth", "game", "baked"]) { state.grass = g; apply(cam); renderer.setRenderTarget(rtc); renderer.setClearColor(0, 1); for (let k = 0; k < 2; k++) renderer.render(scene, cam);
+                const px = await renderer.readRenderTargetPixelsAsync(rtc, 0, 0, Wc, Hc); renderer.setRenderTarget(null); const L = new Float32Array(Wc * Hc * 3);
+                for (let i = 0; i < Wc * Hc; i++) L.set(lab(h2f(px[i * 4]), h2f(px[i * 4 + 1]), h2f(px[i * 4 + 2])), i * 3); frames[g] = L; }
+            const rows = [];
+            for (let b = 0; b < BANDS.length - 1; b++) { const m = { truth: [0, 0, 0], game: [0, 0, 0], baked: [0, 0, 0] }; let n = 0;
+                for (let i = 0; i < Wc * Hc; i++) if (band[i] === b) { n++; for (const g of Object.keys(m)) for (let c = 0; c < 3; c++) m[g][c] += frames[g][i * 3 + c]; }
+                if (n < 200) continue;
+                const blk = { game: 0, baked: 0 }; let nb = 0;
+                for (let by = 0; by + 8 <= Hc; by += 8) for (let bx = 0; bx + 8 <= Wc; bx += 8) { if (band[(by + 4) * Wc + bx + 4] !== b) continue;
+                    const a = { truth: [0, 0, 0], game: [0, 0, 0], baked: [0, 0, 0] };
+                    for (let yy = 0; yy < 8; yy++) for (let xx = 0; xx < 8; xx++) { const i = (by + yy) * Wc + bx + xx; for (const g of Object.keys(a)) for (let c = 0; c < 3; c++) a[g][c] += frames[g][i * 3 + c] / 64; }
+                    for (const g of ["game", "baked"]) blk[g] += Math.hypot(a[g][0] - a.truth[0], a[g][1] - a.truth[1], a[g][2] - a.truth[2]) * 100; nb++; }
+                const dE = (g) => +(Math.hypot(...m[g].map((x, c) => (x - m.truth[c]) / n)) * 100).toFixed(2);
+                rows.push({ band: `${BANDS[b]}-${BANDS[b + 1] > 1e8 ? "" : BANDS[b + 1]} m`, px: n, L: +(m.truth[0] / n).toFixed(3), game: dE("game"), baked: dE("baked"),
+                    gameBlock: +(blk.game / Math.max(1, nb)).toFixed(2), bakedBlock: +(blk.baked / Math.max(1, nb)).toFixed(2) }); }
+            /* GPU ms of the whole frame per grass method at the pose (median of 5, after a first use) */
+            const savedCam = [camera.position.clone(), camera.rotation.clone()], gpuMs = {}; setPose(pk); toMeasure(true);
+            for (const g of ["truth", "game", "baked"]) { state.grass = g; apply(camera); await ms(); const v = []; for (let k = 0; k < 5; k++) v.push(await ms()); v.sort((a, b) => a - b); gpuMs[g] = +v[2].toFixed(2); }
+            toMeasure(false); camera.position.copy(savedCam[0]); camera.rotation.copy(savedCam[1]); camera.updateMatrixWorld();
+            out[pk] = { gpuMs, rows }; log(`${pk}: gpu ${JSON.stringify(gpuMs)} | ` + rows.map((r) => `${r.band} game ${r.game} baked ${r.baked}`).join(" | ")); } }
+        finally { state.grass = keep; busy = false; }
+        await fetch("/save?name=ground-truth.json", { method: "POST", body: JSON.stringify({ when: new Date().toISOString(), out }, null, 1) }); log("saved results/ground-truth.json");
+        return (window.__ground = out);
+    }
     async function sweepProps(only = null) {
         const S = 512, rt = new THREE.RenderTarget(S, S, { depthBuffer: true, samples: 4 }), out = {};
         const scam = new THREE.PerspectiveCamera(2 * Math.atan(S / H * Math.tan(FOV / 2 * Math.PI / 180)) * 180 / Math.PI, 1, 0.1, 6000);
@@ -556,7 +643,7 @@ async function main() {
         im.data.set(px.subarray(0, W * H * 4));   /* WebGPU reads back top row first */
         x.putImageData(im, 0, 0); const blob = await c.convertToBlob({ type: "image/png" }), url = await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); });
         await fetch("/save?name=" + name + ".png", { method: "POST", body: url }); } finally { toMeasure(false); busy = false; } }
-    window.__t = { sweepProps, measure, state, apply, camera, pose, stats, renderer, scene, diff, shot, kinds, ctr, rep };
+    window.__t = { groundCompare, sweepProps, measure, state, apply, camera, pose, stats, renderer, scene, diff, shot, kinds, ctr, rep };
     log("ready - press Measure");
 }
 

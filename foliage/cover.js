@@ -3,7 +3,7 @@
    cards. See foliage.js for the methods measured with them. */
 import * as THREE from "three";
 import { texture, vec3, float, attribute, instanceIndex, instancedArray, hash, positionGeometry, cameraPosition,
-    normalize, smoothstep, sqrt, max, floor, select, cos, sin, mix, uv, varying, dot, positionWorld, transformNormalToView } from "three/tsl";
+    normalize, smoothstep, sqrt, max, floor, select, cos, sin, mix, uv, varying, dot, positionWorld, transformNormalToView, vec4, output } from "three/tsl";
 import { impostorMaterial, partColour } from "../app.js";
 import { rng } from "../tree-source.js";
 
@@ -32,8 +32,10 @@ export function crossedCards(list) {
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
     g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); return g;
 }
-function grassMaterial(tuft, patches, table) {
-    const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, alphaTest: 0.5, roughness: 0.95, metalness: 0 });
+/* bake (9 Dec, the town's ground truth): unlit, coverage written as alpha 1, every card sheared along the bake's view
+   (z - y * bake.cot) so a top-down camera sees the field as from bake.cot's elevation */
+function grassMaterial(tuft, patches, table, bake = null) {
+    const m = bake ? new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, alphaTest: 0.5 }) : new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, alphaTest: 0.5, roughness: 0.95, metalness: 0 });
     const ii = instanceIndex.toFloat();
     let slot, fi;
     if (table) { const blk = floor(ii.div(8)), b = table.element(blk.toUint()); slot = floor(b.div(64)); fi = b.sub(slot.mul(64)).mul(8).add(ii.sub(blk.mul(8))); }
@@ -44,17 +46,19 @@ function grassMaterial(tuft, patches, table) {
     const grow = float(1).div(max(sqrt(max(share, 0.01)), 0.4)), fade = smoothstep(0.15, 0.6, share);
     const h = r(2).mul(0.4).add(0.8).mul(0.5).mul(grow), a = r(3).mul(2 * Math.PI), c = cos(a), s = sin(a);
     const lx = positionGeometry.x.mul(h.mul(2)), ly = positionGeometry.y.mul(h).mul(fade), lz = positionGeometry.z.mul(h.mul(2));
-    m.positionNode = vec3(p4.x.add(r(0).mul(P)).add(c.mul(lx).add(s.mul(lz)).mul(keep)), ly.mul(keep), p4.y.add(r(1).mul(P)).add(c.mul(lz).sub(s.mul(lx)).mul(keep)));
+    const wy = ly.mul(keep), wz = p4.y.add(r(1).mul(P)).add(c.mul(lz).sub(s.mul(lx)).mul(keep));
+    m.positionNode = vec3(p4.x.add(r(0).mul(P)).add(c.mul(lx).add(s.mul(lz)).mul(keep)), wy, bake ? wz.sub(wy.mul(bake.cot)) : wz);
     const tint = varying(vec3(GC.r, GC.g, GC.b).mul(r(4).mul(0.3).add(0.85))), t = texture(tuft, uv());
     m.colorNode = t.rgb.mul(tint).mul(mix(float(0.55), float(1), smoothstep(0, 0.45, uv().y)));
-    m.opacityNode = t.a; m.normalNode = transformNormalToView(vec3(0, 1, 0));
+    m.opacityNode = t.a;
+    if (bake) { m.toneMapped = false; m.outputNode = vec4(output.rgb, 1); } else m.normalNode = transformNormalToView(vec3(0, 1, 0));
     return m;
 }
 /* one instanced draw of every selected patch's cards; kept: only the kept cards' 8-card blocks */
-export function grassDraw(tuft, kept) {
-    const card = crossedCards([{}]), patches = instancedArray(CAP, "vec4").toReadOnly(), table = kept ? instancedArray(CAP * 56, "float").toReadOnly() : null;
+export function grassDraw(tuft, kept, cap = CAP, bake = null) {
+    const card = crossedCards([{}]), patches = instancedArray(cap, "vec4").toReadOnly(), table = kept ? instancedArray(cap * 56, "float").toReadOnly() : null;
     const g = new THREE.InstancedBufferGeometry(); g.index = card.index; for (const k of ["position", "uv", "normal"]) g.setAttribute(k, card.attributes[k]); g.instanceCount = 0;
-    const mesh = new THREE.Mesh(g, grassMaterial(tuft, patches, table)); mesh.frustumCulled = false; mesh.receiveShadow = true;
+    const mesh = new THREE.Mesh(g, grassMaterial(tuft, patches, table, bake)); mesh.frustumCulled = false; mesh.receiveShadow = !bake;
     const set = (list) => {
         const a = patches.value.array; list.forEach((p, n) => a.set([p.x0, p.z0, p.share, p.key], n * 4)); patches.value.needsUpdate = true;
         if (!table) return (g.instanceCount = list.length * K);

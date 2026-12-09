@@ -1,0 +1,194 @@
+{
+ "when": "2026-12-09T06:06:37.579Z",
+ "out": {
+  "ground": {
+   "gpuMs": {
+    "truth": 77.38,
+    "game": 22.61,
+    "baked": 20.22
+   },
+   "rows": [
+    {
+     "band": "0-25 m",
+     "px": 209830,
+     "L": 0.437,
+     "game": 0,
+     "baked": 0,
+     "gameBlock": 0,
+     "bakedBlock": 0
+    },
+    {
+     "band": "25-50 m",
+     "px": 24734,
+     "L": 0.325,
+     "game": 0,
+     "baked": 0,
+     "gameBlock": 0,
+     "bakedBlock": 0
+    },
+    {
+     "band": "50-100 m",
+     "px": 12360,
+     "L": 0.302,
+     "game": 0,
+     "baked": 0,
+     "gameBlock": 0,
+     "bakedBlock": 0
+    },
+    {
+     "band": "100-200 m",
+     "px": 6156,
+     "L": 0.279,
+     "game": 0.05,
+     "baked": 0.05,
+     "gameBlock": 0.06,
+     "bakedBlock": 0.06
+    },
+    {
+     "band": "200-300 m",
+     "px": 2058,
+     "L": 0.292,
+     "game": 0,
+     "baked": 0,
+     "gameBlock": 0,
+     "bakedBlock": 0
+    },
+    {
+     "band": "300-450 m",
+     "px": 1182,
+     "L": 0.301,
+     "game": 0,
+     "baked": 0,
+     "gameBlock": 0,
+     "bakedBlock": 0
+    },
+    {
+     "band": "450-700 m",
+     "px": 960,
+     "L": 0.294,
+     "game": 0,
+     "baked": 0,
+     "gameBlock": 0,
+     "bakedBlock": 0
+    },
+    {
+     "band": "700- m",
+     "px": 1920,
+     "L": 0.288,
+     "game": 0,
+     "baked": 0,
+     "gameBlock": 0,
+     "bakedBlock": 0
+    }
+   ]
+  },
+  "low": {
+   "gpuMs": {
+    "truth": 48.28,
+    "game": 7.79,
+    "baked": 8.21
+   },
+   "rows": [
+    {
+     "band": "50-100 m",
+     "px": 117554,
+     "L": 0.357,
+     "game": 0,
+     "baked": 0,
+     "gameBlock": 0,
+     "bakedBlock": 0
+    },
+    {
+     "band": "100-200 m",
+     "px": 113484,
+     "L": 0.353,
+     "game": 0.03,
+     "baked": 0.03,
+     "gameBlock": 0.15,
+     "bakedBlock": 0.15
+    },
+    {
+     "band": "200-300 m",
+     "px": 36616,
+     "L": 0.359,
+     "game": 0.25,
+     "baked": 0.38,
+     "gameBlock": 0.6,
+     "bakedBlock": 0.53
+    },
+    {
+     "band": "300-450 m",
+     "px": 24240,
+     "L": 0.351,
+     "game": 0.68,
+     "baked": 0.03,
+     "gameBlock": 0.78,
+     "bakedBlock": 0.26
+    },
+    {
+     "band": "450-700 m",
+     "px": 17334,
+     "L": 0.347,
+     "game": 0.37,
+     "baked": 0.11,
+     "gameBlock": 0.48,
+     "bakedBlock": 0.21
+    },
+    {
+     "band": "700- m",
+     "px": 31572,
+     "L": 0.462,
+     "game": 0.12,
+     "baked": 0.05,
+     "gameBlock": 0.13,
+     "bakedBlock": 0.05
+    }
+   ]
+  },
+  "rts": {
+   "gpuMs": {
+    "truth": 109.23,
+    "game": 3.04,
+    "baked": 3.46
+   },
+   "rows": [
+    {
+     "band": "200-300 m",
+     "px": 117060,
+     "L": 0.371,
+     "game": 2.45,
+     "baked": 0.14,
+     "gameBlock": 3.04,
+     "bakedBlock": 1.09
+    },
+    {
+     "band": "300-450 m",
+     "px": 147888,
+     "L": 0.364,
+     "game": 3.1,
+     "baked": 0.52,
+     "gameBlock": 3.56,
+     "bakedBlock": 1.32
+    },
+    {
+     "band": "450-700 m",
+     "px": 98056,
+     "L": 0.368,
+     "game": 2.56,
+     "baked": 0.7,
+     "gameBlock": 2.73,
+     "bakedBlock": 1.08
+    },
+    {
+     "band": "700- m",
+     "px": 155396,
+     "L": 0.436,
+     "game": 1.03,
+     "baked": 0.41,
+     "gameBlock": 1.04,
+     "bakedBlock": 0.45
+    }
+   ]
+  }
+ }
+}

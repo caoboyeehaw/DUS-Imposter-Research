@@ -351,6 +351,45 @@ quarter, the gate itself, and 2 and 4 times it):
 - Tried and dropped: alpha to coverage (street light at 4x fell to 51) and a negative mip bias (thin parts up, solid
   ones down).
 
+### The ground's truth: every grass card, and a bake of it for the far field (9 Dec)
+
+The game's far ground is not the near ground seen from far away. Its grass cards thin out from 0.07 m a pixel and are
+gone by 0.22 (about 310 m), and past them the ground is bare soil colour, so from an RTS height the field turns from
+green to brown with distance. The lab now defines the ground's truth and bakes it:
+
+- **`grass: truth`** draws every patch at LOD0 (all 440 cards a patch, no thinning) out to the horizon. It is the
+  reference only: 48-109 ms of GPU at the low and RTS poses.
+- **`grass: baked`** keeps the game's patch walk and photographs the grass layer once: the cards drawn unlit from
+  straight above but sheared along a 30 degree view, so the picture holds the card colour and how much of the ground
+  the cards cover from that elevation. One 4,096 px half-float picture covers the 928 m field (22.7 cm a texel, sharp
+  from 319 m), made in under a second. Its mips are the coarser layers, so no level meets another at an edge.
+- The ground lays that colour over its soil by the coverage for its own view. The cards stand near-vertical, so gaps
+  close with the path through the layer: `1 - (1 - c)^(cot view / cot 30)`. It is added only as far as the live
+  cards have faded there (the cards' own fade, `1 - smoothstep(0.15, 0.6, share)`), so the live and baked grass add
+  up to one field and there is no line where one hands over to the other. One texture read in the ground's shader.
+
+`town.groundCompare()` (on `window.__t`) draws each pose with the three methods, bins every pixel by the distance at
+which its ray meets the ground and gives the OKLab difference from the truth per band (x100: the mean colour, then
+the mean over 8 x 8 px blocks). `results/ground-truth.json`:
+
+| RTS pose, band | 200-300 m | 300-450 m | 450-700 m | 700 m on |
+| --- | --- | --- | --- | --- |
+| Game (soil past the cards) | 2.45 / 3.04 | 3.10 / 3.56 | 2.56 / 2.73 | 1.03 / 1.04 |
+| Baked | 0.14 / 1.09 | 0.52 / 1.32 | 0.70 / 1.08 | 0.41 / 0.45 |
+
+| GPU ms, whole frame | Truth | Game | Baked |
+| --- | --- | --- | --- |
+| Ground (1.7 m) | 77.4 | 22.6 | 20.2 |
+| Low (30 m) | 48.3 | 7.8 | 8.2 |
+| RTS (160 m) | 109.2 | 3.0 | 3.5 |
+
+- From the RTS height the far field's colour error falls 3-15x, and it changes smoothly across the bands, which is
+  what a seamless handover looks like here. At the low pose both are under 0.7, the baked under 0.4 past 300 m.
+- The cost is within noise of the game's (the browser pane was hidden, so these timings are loose).
+- What it does not yet hold: lighting and shadow of the cards (the picture is unlit; the ground's own light is used),
+  wind, and shrubs or flowers. In the game the bake belongs with the map's other baked layers, made with the same
+  card generator as the live grass, so both always come from one source.
+
 ## Infantry and what it carries (`/infantry/`)
 
 The game's soldier (inf_desert_marine: 15 rigid pieces, LOD0 6,899 / LOD1 3,300 / LOD2 1,094 triangles) with a
@@ -444,7 +483,7 @@ redistribution.
 
 ## Files
 
-- `app.js`: tree loader, the octahedral baker (hemi-octahedral N x N views, colour + normal + depth), the impostor
+- `app.js`: tree loader, the octahedral baker (hemi-octahedral N x N views (or full octahedral, for objects that turn every way), coverage-preserving alpha mips, colour + normal + depth), the impostor
   material (snap / 2-view / 3-view, depth parallax, star and strip cards) and the look metrics
 - `lod-chain/chain.js`: the forest and the chain switching
 - `lod-chain/similarity.js`: the distance sweep
