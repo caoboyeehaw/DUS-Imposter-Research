@@ -362,7 +362,7 @@ green to brown with distance. The lab now defines the ground's truth and bakes i
 - **`grass: baked`** keeps the game's patch walk and photographs the grass layer once: the cards drawn unlit from
   straight above but sheared along a 30 degree view, so the picture holds the card colour and how much of the ground
   the cards cover from that elevation. One 4,096 px half-float picture covers the 928 m field (22.7 cm a texel, sharp
-  from 319 m), made in under a second. Its mips are the coarser layers, so no level meets another at an edge.
+  from 319 m), made once at load. Its mips are the coarser layers, so no level meets another at an edge.
 - The ground lays that colour over its soil by the coverage for its own view. The cards stand near-vertical, so gaps
   close with the path through the layer: `1 - (1 - c)^(cot view / cot 30)`. It is added only as far as the live
   cards have faded there (the cards' own fade, `1 - smoothstep(0.15, 0.6, share)`), so the live and baked grass add
