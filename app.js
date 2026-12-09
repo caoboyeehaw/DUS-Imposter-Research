@@ -213,6 +213,7 @@ async function florasynthImpostor(url) {
 /* yaw: a turn about up per instance (a float node), or a whole rotation { toL, toW } (world to the baked frame and back:
    a rigged weapon's matrix, read from the same instance data the mesh draws with) */
 /* ?surfdepth=0: the card's own depth (the plane through the middle), as before 9 Dec */
+const SHADOW_STEPS = +(new URLSearchParams(location.search).get("shbias") ?? 0);
 const SURFACE_DEPTH = new URLSearchParams(location.search).get("surfdepth") !== "0";
 function impostorMaterial(I, mode, ao, shape = "quad", inst = null, yaw = null) {
     const rot = yaw && yaw.toL ? yaw : null, yc = yaw && !rot ? cos(yaw) : null, ys = yaw && !rot ? sin(yaw) : null;
@@ -289,7 +290,11 @@ function impostorMaterial(I, mode, ao, shape = "quad", inst = null, yaw = null) 
        depthNode), so the caster is the picture's surface and not a plane through the middle */
     const tS = dot(uC.add(v0.mul(dep.sub(0.5).mul(uRad.mul(2)))).sub(cam), v0).div(dot(ray, v0));
     const surfW = modelWorldMatrix.mul(vec4(camW.add(positionLocal.sub(camW).mul(tS)), 1)).xyz, clipS = cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(surfW, 1)));
-    m.receivedShadowPositionNode = surfW; if (SURFACE_DEPTH) m.depthNode = clipS.z.div(clipS.w);
+    /* (9 Dec, test hook) ?shbias=N moves the shadow lookup out along the surface normal by N steps of the 8-bit baked depth.
+       Tried at 2 against the cars that read dark from the side away from the sun (0.72-0.83 of the model with shadows,
+       1.0 without): no change (car 0.811, pickup 0.718), so that gap is not self-shadow speckle. Off by default */
+    const surfR = SHADOW_STEPS > 0 ? surfW.add(normalize(toW(n)).mul(uRad.mul(2 * SHADOW_STEPS / 255))) : surfW;
+    m.receivedShadowPositionNode = surfR; if (SURFACE_DEPTH) m.depthNode = clipS.z.div(clipS.w);
     /* (three takes a shadow's cut-out from maskShadowNode, not from opacityNode / alphaTest) */
     m.maskShadowNode = a.greaterThan(0.5);
     m.colorNode = col; m.opacityNode = a; m.normalNode = transformNormalToView(normalize(toW(n))).normalize();
