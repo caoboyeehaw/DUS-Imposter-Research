@@ -167,8 +167,10 @@ async function florasynthImpostor(url) {
 }
 
 /* ---- the impostor material: mode snap | two4 | three | fs (Florasynth's docs shader: three views, no depth); ao (crown occlusion from depth) ---------------------------- */
-function impostorMaterial(I, mode, ao, shape = "quad") {
-    const N = I.N, uC = uniform(I.centre), uRad = uniform(I.R);
+/* inst (foliage/, 8 Dec): a vec4 node (x, y, z offset, scale) per instance - one identity-transform mesh of instanced
+   cards, each card the impostor of the baked plant moved and scaled; null: the mesh's own transform places it */
+function impostorMaterial(I, mode, ao, shape = "quad", inst = null) {
+    const N = I.N, uC = inst ? inst.xyz.add(vec3(I.centre.x, I.centre.y, I.centre.z).mul(inst.w)) : uniform(I.centre), uRad = inst ? inst.w.mul(I.R) : uniform(I.R);
     const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.9, metalness: 0, alphaTest: 0.5 });
     const rightOf = (v) => { const r = cross(vec3(0, 1, 0), v); return select(dot(r, r).greaterThan(1e-8), normalize(r), vec3(1, 0, 0)); };
     const camObj = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)).xyz;

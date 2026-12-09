@@ -97,6 +97,56 @@ Texture memory per species: 441 MB for Huang's method, about 58 MB for Claude v2
 ![Lab panels](findings/tree-test-panels-12.png)
 *The lab: one tree and the impostor variants side by side, with look %, colour difference and GPU cost per method.*
 
+## Grass and shrubs (`/foliage/`)
+
+The same question for ground cover. The game's conventional method is compared with impostor-style options on one
+660 m field: 5,437 shrubs and grass to the game's 309 m reach. All runs are 1920 x 1080 with 4x MSAA, 7 interleaved
+rounds, median GPU ms. "Look" is frame block SSIM against the reference.
+
+**How the game draws them today**
+- **Grass:** 8 m patches, each 440 crossed cards, all in one instanced draw. A patch keeps a share of its cards that
+  falls from 1 at about 98 m to 0 at 309 m. The dropped cards still run their vertices and collapse to a point.
+- **Shrubs:** instanced meshes at three levels, chosen by on-screen height: full ≥ 24 px, mid ≥ 7 px, far ≥ 2 px.
+
+**Grass, GPU ms** (look vs the game's cards)
+
+| Method | Ground eye 1.7 m | 30 m up | RTS 120 m |
+|---|---|---|---|
+| Game: 440 cards / patch, thinned cards collapse | 14.29 | 14.73 | 7.81 |
+| Kept cards only (thinned cards never drawn) | 14.19 (100 %) | 14.79 (100 %) | 7.43 (100 %) |
+| Cards to 40 m, clump impostors past it | **9.53** (99.8 %) | **3.04** (95.7 %) | **1.93** (97.5 %) |
+| Cards to 80 m, clump impostors past it | 10.09 (100 %) | 6.08 (97.8 %) | 1.93 (97.5 %) |
+
+- **Thinned cards cost almost nothing.** Drawing only the kept cards halves the triangles (1.74 M → 0.90 M) but saves
+  1–5 % GPU. Grass is bound by overdraw of cut-out pixels, not by vertices.
+- **Clump impostors are the win.** Each far patch becomes 16 impostors of a baked 2 m clump of 28 cards, so a far
+  patch is 32 triangles instead of 440 cards. This cuts 30–79 % of grass GPU time.
+  - With cards to 80 m, the look stays at 97.5 % or better from every height.
+  - Mean colour shift is under dE 0.8, well below the dE 2 that is visible.
+
+**Shrubs, GPU ms** (look vs every shrub at full detail)
+
+| Method | Ground | 30 m up | RTS |
+|---|---|---|---|
+| All full detail (reference) | 7.56 | 10.17 | 9.05 |
+| Game: full / mid / far meshes | 2.25 (99.9 %) | 2.98 (98.8 %) | 2.22 (99.3 %) |
+| Full and mid meshes, impostor instead of far | 2.12 (99.9 %) | 2.64 (97.4 %) | 1.99 (97.1 %) |
+| Full mesh, impostor past 24 px (3-view), nearest view past 7 px | **1.49** (99.9 %) | **1.32** (95.3 %) | **1.08** (94.6 %) |
+
+- **The game's three shrub levels already do most of the work:** 70–78 % less GPU than full detail, at 99 % look.
+- **Impostors save another 34–56 %, but the look changes from above.** A far mesh loses leaves as its alpha-tested
+  cards shrink into the mipmaps, so it fades into the grass. The impostor keeps the whole crown, so far shrubs look
+  fuller and brighter.
+  - Baked crown shading (`ao`) helps a little: 94.8 → 95.3 %.
+- **Verdict:** port clump impostors for far grass. Keep the game's shrub levels unless the GPU is the limit.
+
+| Game method | Clump grass + shrub impostors | Every shrub full detail |
+|---|---|---|
+| ![game](docs/foliage-game.jpg) | ![impostors](docs/foliage-clumps-impostor.jpg) | ![reference](docs/foliage-lod0-reference.jpg) |
+
+These are procedural stand-ins. The game's grass uses a Megascans card atlas, and its shrubs are its own species, so
+the costs carry over but the exact look numbers will move.
+
 ## Run it
 
 Needs Node 18+ and a browser with WebGPU (Chrome or Edge).
@@ -111,6 +161,7 @@ npm start            # http://127.0.0.1:8875/
 | `/` | The lab: one tree and the impostor variants side by side, with look, colour error, silhouette, shadow and GPU cost |
 | `/lod-chain/` | A 32 x 32 forest with the two LOD chains. Press **T** to toggle between them; **WASD** to move, Q/E to go down/up, Shift to go faster, drag to look; the cursor shows each tree's distance and tier; **Measure** times every chain |
 | `/lod-chain/similarity.html` | The distance sweep (table 1) and the per-kind cost (table 2), saved to `results/` |
+| `/foliage/` | Grass and shrubs: the game's method against impostor options (pick with the drop-downs; **Measure** times and scores them all) |
 | `/findings.html` | The full write-up with charts, including the in-game numbers |
 
 `window.__ab()` on `/lod-chain/` runs the interleaved Huang / Claude timing.
@@ -127,7 +178,9 @@ redistribution.
   material (snap / 2-view / 3-view, depth parallax, star and strip cards) and the look metrics
 - `lod-chain/chain.js`: the forest and the chain switching
 - `lod-chain/similarity.js`: the distance sweep
-- `tree-source.js`: the procedural tree
+- `foliage/foliage.js`: the grass (the game's patch walk and card shader, kept-card blocks, clump impostors) and the
+  shrubs (three mesh levels, instanced impostors)
+- `tree-source.js`: the procedural tree and shrub
 - `results/`: the JSON results of the runs above
 
 Code: MIT. Screenshots in `findings/` are from Dusk Unto Shadows.

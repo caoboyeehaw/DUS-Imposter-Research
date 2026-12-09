@@ -75,11 +75,12 @@ function barkGeometry(branches, sides, ringsPerM) {
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
     g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g;
 }
-function leafGeometry(spots, seed, perSpot) {
+/* k scales the cards' scatter and size (1: the tree's; the shrub's are smaller) */
+function leafGeometry(spots, seed, perSpot, k = 1) {
     const R = rng(seed + 1), pos = [], nor = [], uv = [], idx = [];
-    for (const s of spots) for (let k = 0; k < perSpot; k++) {
-        const c = s.clone().add(new THREE.Vector3((R() - 0.5) * 1.6, (R() - 0.5) * 1.2, (R() - 0.5) * 1.6)), n = new THREE.Vector3(R() - 0.5, R() - 0.2, R() - 0.5).normalize();
-        const a = Math.abs(n.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0), u = new THREE.Vector3().crossVectors(n, a).normalize(), v = new THREE.Vector3().crossVectors(n, u), h = 0.75 + R() * 0.35, b = pos.length / 3;
+    for (const s of spots) for (let j = 0; j < perSpot; j++) {
+        const c = s.clone().add(new THREE.Vector3((R() - 0.5) * 1.6 * k, (R() - 0.5) * 1.2 * k, (R() - 0.5) * 1.6 * k)), n = new THREE.Vector3(R() - 0.5, R() - 0.2, R() - 0.5).normalize();
+        const a = Math.abs(n.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0), u = new THREE.Vector3().crossVectors(n, a).normalize(), v = new THREE.Vector3().crossVectors(n, u), h = (0.75 + R() * 0.35) * k, b = pos.length / 3;
         for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const p = c.clone().addScaledVector(u, x * h).addScaledVector(v, y * h); pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); uv.push((x + 1) / 2, (y + 1) / 2); }
         idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
     }
@@ -97,6 +98,7 @@ function assemble(parts, texBytes) {
 }
 
 /** the procedural tree at level 0 or 1; flat: no pictures (flat leaf green and bark brown) */
+export { textures, rng };
 export function proceduralTree(level = 0, { seed = 7, flat = false } = {}) {
     const { branches, spots } = skeleton(seed), T = textures();
     const bark = barkGeometry(branches, level ? 5 : 12, level ? 1 : 3), leaves = leafGeometry(spots, seed, 3);
@@ -107,6 +109,26 @@ export function proceduralTree(level = 0, { seed = 7, flat = false } = {}) {
         { g: leaves, map: flat ? null : T.leaf, cut: flat ? 0 : 0.42, colour: flat ? new THREE.Color().setRGB(0.10, 0.17, 0.045) : white, crown, vcol: false },
     ];
     return assemble(parts, flat ? 0 : (256 * 512 + 256 * 256) * 4 * 4 / 3);
+}
+
+/** (foliage/, 8 Dec) a shrub about 1.6 m tall in the game's three levels: 0 full, 1 mid, 2 far. Every level keeps the same
+    outline; lower levels take every 2nd / 5th leaf spot with larger cards, as the game's procedural shrub LODs thin */
+export function proceduralShrub(level = 0, { seed = 21 } = {}) {
+    const R = rng(seed), branches = [], spots = [];
+    for (let k = 0; k < 7; k++) {
+        const az = k * 2.399 + R() * 0.5, out = 0.35 + R() * 0.35, top = 1.0 + R() * 0.5, pts = [], rad = [];
+        for (let i = 0; i <= 4; i++) { const t = i / 4; pts.push(new THREE.Vector3(Math.cos(az) * out * t, top * t, Math.sin(az) * out * t)); rad.push(0.025 * (1 - 0.7 * t)); }
+        branches.push({ pts, rad });
+    }
+    for (let k = 0; k < 70; k++) { const az = R() * Math.PI * 2, el = Math.acos(R() * 0.95), r = 0.55 + R() * 0.3;
+        spots.push(new THREE.Vector3(Math.cos(az) * Math.sin(el) * r * 1.1, 0.75 + Math.cos(el) * r * 0.9, Math.sin(az) * Math.sin(el) * r * 1.1)); }
+    const T = textures(), step = [1, 2, 5][level], size = [0.24, 0.32, 0.5][level];
+    const leaves = leafGeometry(spots.filter((_, i) => i % step === 0), seed, level === 2 ? 2 : 3, size);
+    leaves.computeBoundingBox(); const b = leaves.boundingBox, crown = { c: b.getCenter(new THREE.Vector3()), h: b.getSize(new THREE.Vector3()).multiplyScalar(0.5) };
+    const white = new THREE.Color(1, 1, 1), parts = [];
+    if (level < 2) parts.push({ g: barkGeometry(branches, level ? 3 : 6, level ? 1 : 4), map: T.bark, cut: 0, colour: white, crown: null, vcol: false });
+    parts.push({ g: leaves, map: T.leaf, cut: 0.42, colour: white, crown, vcol: false });
+    return assemble(parts, 0);
 }
 
 /** the pages' tree: ?tree= / ?tree1= (a GLB of your own, read by gltfTree) or the procedural one */

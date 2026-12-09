@@ -1,0 +1,496 @@
+{
+ "when": "2026-12-09T03:05:39.611Z",
+ "rounds": 7,
+ "gpuMs": {
+  "ground|grass:game": 14.287,
+  "ground|grass:kept": 14.189,
+  "ground|grass:clumps": 9.529,
+  "ground|grass:clumps80": 10.093,
+  "ground|grass:none": 0.282,
+  "ground|shrub:game": 2.254,
+  "ground|shrub:impostor": 1.488,
+  "ground|shrub:midimp": 2.117,
+  "ground|shrub:lod0": 7.556,
+  "ground|shrub:none": 0.301,
+  "low|grass:game": 14.732,
+  "low|grass:kept": 14.785,
+  "low|grass:clumps": 3.041,
+  "low|grass:clumps80": 6.075,
+  "low|grass:none": 0.38,
+  "low|shrub:game": 2.975,
+  "low|shrub:impostor": 1.317,
+  "low|shrub:midimp": 2.635,
+  "low|shrub:lod0": 10.171,
+  "low|shrub:none": 0.36,
+  "rts|grass:game": 7.805,
+  "rts|grass:kept": 7.425,
+  "rts|grass:clumps": 1.927,
+  "rts|grass:clumps80": 1.933,
+  "rts|grass:none": 0.498,
+  "rts|shrub:game": 2.215,
+  "rts|shrub:impostor": 1.081,
+  "rts|shrub:midimp": 1.986,
+  "rts|shrub:lod0": 9.051,
+  "rts|shrub:none": 0.478
+ },
+ "look": {
+  "ground|grass:game": {
+   "look": 100,
+   "dE": 0
+  },
+  "ground|grass:kept": {
+   "look": 100,
+   "dE": 0
+  },
+  "ground|grass:clumps": {
+   "look": 99.8,
+   "dE": 0.03
+  },
+  "ground|grass:clumps80": {
+   "look": 100,
+   "dE": 0.01
+  },
+  "ground|shrub:game": {
+   "look": 99.9,
+   "dE": 0.01
+  },
+  "ground|shrub:impostor": {
+   "look": 99.9,
+   "dE": 0.03
+  },
+  "ground|shrub:midimp": {
+   "look": 99.9,
+   "dE": 0.02
+  },
+  "ground|shrub:lod0": {
+   "look": 100,
+   "dE": 0
+  },
+  "low|grass:game": {
+   "look": 100,
+   "dE": 0
+  },
+  "low|grass:kept": {
+   "look": 100,
+   "dE": 0
+  },
+  "low|grass:clumps": {
+   "look": 95.7,
+   "dE": 0.77
+  },
+  "low|grass:clumps80": {
+   "look": 97.8,
+   "dE": 0.39
+  },
+  "low|shrub:game": {
+   "look": 98.8,
+   "dE": 0.01
+  },
+  "low|shrub:impostor": {
+   "look": 95.3,
+   "dE": 0.13
+  },
+  "low|shrub:midimp": {
+   "look": 97.4,
+   "dE": 0.06
+  },
+  "low|shrub:lod0": {
+   "look": 100,
+   "dE": 0
+  },
+  "rts|grass:game": {
+   "look": 100,
+   "dE": 0
+  },
+  "rts|grass:kept": {
+   "look": 100,
+   "dE": 0
+  },
+  "rts|grass:clumps": {
+   "look": 97.5,
+   "dE": 0.25
+  },
+  "rts|grass:clumps80": {
+   "look": 97.5,
+   "dE": 0.25
+  },
+  "rts|shrub:game": {
+   "look": 99.3,
+   "dE": 0.01
+  },
+  "rts|shrub:impostor": {
+   "look": 94.6,
+   "dE": 0.15
+  },
+  "rts|shrub:midimp": {
+   "look": 97.1,
+   "dE": 0.09
+  },
+  "rts|shrub:lod0": {
+   "look": 100,
+   "dE": 0
+  }
+ },
+ "counts": {
+  "ground|grass:game": {
+   "patches": 988,
+   "cards": 434720,
+   "clumps": 0,
+   "lod0": 0,
+   "lod1": 0,
+   "lod2": 0,
+   "blend": 0,
+   "snap": 0,
+   "draws": 2,
+   "tris": 1738882
+  },
+  "ground|grass:kept": {
+   "patches": 988,
+   "cards": 225936,
+   "clumps": 0,
+   "lod0": 0,
+   "lod1": 0,
+   "lod2": 0,
+   "blend": 0,
+   "snap": 0,
+   "draws": 2,
+   "tris": 903746
+  },
+  "ground|grass:clumps": {
+   "patches": 988,
+   "cards": 14080,
+   "clumps": 7706,
+   "lod0": 0,
+   "lod1": 0,
+   "lod2": 0,
+   "blend": 0,
+   "snap": 0,
+   "draws": 3,
+   "tris": 71734
+  },
+  "ground|grass:clumps80": {
+   "patches": 988,
+   "cards": 40480,
+   "clumps": 6746,
+   "lod0": 0,
+   "lod1": 0,
+   "lod2": 0,
+   "blend": 0,
+   "snap": 0,
+   "draws": 3,
+   "tris": 175414
+  },
+  "ground|grass:none": {
+   "patches": 0,
+   "cards": 0,
+   "clumps": 0,
+   "lod0": 0,
+   "lod1": 0,
+   "lod2": 0,
+   "blend": 0,
+   "snap": 0,
+   "draws": 1,
+   "tris": 2
+  },
+  "ground|shrub:game": {
+   "patches": 0,
+   "cards": 0,
+   "clumps": 0,
+   "lod0": 75,
+   "lod1": 793,
+   "lod2": 1924,
+   "blend": 0,
+   "snap": 0,
+   "draws": 6,
+   "tris": 408388
+  },
+  "ground|shrub:impostor": {
+   "patches": 0,
+   "cards": 0,
+   "clumps": 0,
+   "lod0": 75,
+   "lod1": 0,
+   "lod2": 0,
+   "blend": 793,
+   "snap": 1924,
+   "draws": 5,
+   "tris": 72936
+  },
+  "ground|shrub:midimp": {
+   "patches": 0,
+   "cards": 0,
+   "clumps": 0,
+   "lod0": 75,
+   "lod1": 793,
+   "lod2": 0,
+   "blend": 0,
+   "snap": 1924,
+   "draws": 6,
+   "tris": 304492
+  },
+  "ground|shrub:lod0": {
+   "patches": 0,
+   "cards": 0,
+   "clumps": 0,
+   "lod0": 2792,
+   "lod1": 0,
+   "lod2": 0,
+   "blend": 0,
+   "snap": 0,
+   "draws": 3,
+   "tris": 2512802
+  },
+  "ground|shrub:none": {
+   "patches": 0,
+   "cards": 0,
+   "clumps": 0,
+   "lod0": 0,
+   "lod1": 0,
+   "lod2": 0,
+   "blend": 0,
+   "snap": 0,
+   "draws": 1,
+   "tris": 2
+  },
+  "low|grass:game": {
+   "patches": 970,
+   "cards": 426800,
+   "clumps": 0,
+   "lod0": 0,
+   "lod1": 0,
+   "lod2": 0,
+   "blend": 0,
+   "snap": 0,
+   "draws": 2,
+   "tris": 1707202
+  },
+  "low|grass:kept": {
+   "patches": 970,
+   "cards": 213984,
+   "clumps": 0,
+   "lod0": 0,
+   "lod1": 0,
+   "lod2": 0,
+   "blend": 0,
+   "snap": 0,
+   "draws": 2,
+   "tris": 855938
+  },
+  "low|grass:clumps": {
+   "patches": 970,
+   "cards": 0,
+   "clumps": 7716,
+   "lod0": 0,
+   "lod1": 0,
+   "lod2": 0,
+   "blend": 0,
+   "snap": 0,
+   "draws": 2,
+   "tris": 15434
+  },
+  "low|grass:clumps80": {
+   "patches": 970,
+   "cards": 24640,
+   "clumps": 6820,
+   "lod0": 0,
+   "lod1": 0,
+   "lod2": 0,
+   "blend": 0,
+   "snap": 0,
+   "draws": 3,
+   "tris": 112202
+  },
+  "low|grass:none": {
+   "patches": 0,
+   "cards": 0,
+   "clumps": 0,
+   "lod0": 0,
+   "lod1": 0,
+   "lod2": 0,
+   "blend": 0,
+   "snap": 0,
+   "draws": 1,
+   "tris": 2
+  },
+  "low|shrub:game": {
+   "patches": 0,
+   "cards": 0,
+   "clumps": 0,
+   "lod0": 52,
+   "lod1": 814,
+   "lod2": 2330,
+   "blend": 0,
+   "snap": 0,
+   "draws": 6,
+   "tris": 416598
+  },
+  "low|shrub:impostor": {
+   "patches": 0,
+   "cards": 0,
+   "clumps": 0,
+   "lod0": 52,
+   "lod1": 0,
+   "lod2": 0,
+   "blend": 814,
+   "snap": 2330,
+   "draws": 5,
+   "tris": 53090
+  },
+  "low|shrub:midimp": {
+   "patches": 0,
+   "cards": 0,
+   "clumps": 0,
+   "lod0": 52,
+   "lod1": 814,
+   "lod2": 0,
+   "blend": 0,
+   "snap": 2330,
+   "draws": 6,
+   "tris": 290778
+  },
+  "low|shrub:lod0": {
+   "patches": 0,
+   "cards": 0,
+   "clumps": 0,
+   "lod0": 3196,
+   "lod1": 0,
+   "lod2": 0,
+   "blend": 0,
+   "snap": 0,
+   "draws": 3,
+   "tris": 2876402
+  },
+  "low|shrub:none": {
+   "patches": 0,
+   "cards": 0,
+   "clumps": 0,
+   "lod0": 0,
+   "lod1": 0,
+   "lod2": 0,
+   "blend": 0,
+   "snap": 0,
+   "draws": 1,
+   "tris": 2
+  },
+  "rts|grass:game": {
+   "patches": 836,
+   "cards": 367840,
+   "clumps": 0,
+   "lod0": 0,
+   "lod1": 0,
+   "lod2": 0,
+   "blend": 0,
+   "snap": 0,
+   "draws": 2,
+   "tris": 1471362
+  },
+  "rts|grass:kept": {
+   "patches": 836,
+   "cards": 133536,
+   "clumps": 0,
+   "lod0": 0,
+   "lod1": 0,
+   "lod2": 0,
+   "blend": 0,
+   "snap": 0,
+   "draws": 2,
+   "tris": 534146
+  },
+  "rts|grass:clumps": {
+   "patches": 836,
+   "cards": 0,
+   "clumps": 4751,
+   "lod0": 0,
+   "lod1": 0,
+   "lod2": 0,
+   "blend": 0,
+   "snap": 0,
+   "draws": 2,
+   "tris": 9504
+  },
+  "rts|grass:clumps80": {
+   "patches": 836,
+   "cards": 0,
+   "clumps": 4751,
+   "lod0": 0,
+   "lod1": 0,
+   "lod2": 0,
+   "blend": 0,
+   "snap": 0,
+   "draws": 2,
+   "tris": 9504
+  },
+  "rts|grass:none": {
+   "patches": 0,
+   "cards": 0,
+   "clumps": 0,
+   "lod0": 0,
+   "lod1": 0,
+   "lod2": 0,
+   "blend": 0,
+   "snap": 0,
+   "draws": 1,
+   "tris": 2
+  },
+  "rts|shrub:game": {
+   "patches": 0,
+   "cards": 0,
+   "clumps": 0,
+   "lod0": 0,
+   "lod1": 739,
+   "lod2": 2752,
+   "blend": 0,
+   "snap": 0,
+   "draws": 4,
+   "tris": 371380
+  },
+  "rts|shrub:impostor": {
+   "patches": 0,
+   "cards": 0,
+   "clumps": 0,
+   "lod0": 0,
+   "lod1": 0,
+   "lod2": 0,
+   "blend": 739,
+   "snap": 2752,
+   "draws": 3,
+   "tris": 6984
+  },
+  "rts|shrub:midimp": {
+   "patches": 0,
+   "cards": 0,
+   "clumps": 0,
+   "lod0": 0,
+   "lod1": 739,
+   "lod2": 0,
+   "blend": 0,
+   "snap": 2752,
+   "draws": 4,
+   "tris": 222772
+  },
+  "rts|shrub:lod0": {
+   "patches": 0,
+   "cards": 0,
+   "clumps": 0,
+   "lod0": 3491,
+   "lod1": 0,
+   "lod2": 0,
+   "blend": 0,
+   "snap": 0,
+   "draws": 3,
+   "tris": 3141902
+  },
+  "rts|shrub:none": {
+   "patches": 0,
+   "cards": 0,
+   "clumps": 0,
+   "lod0": 0,
+   "lod1": 0,
+   "lod2": 0,
+   "blend": 0,
+   "snap": 0,
+   "draws": 1,
+   "tris": 2
+  }
+ }
+}
