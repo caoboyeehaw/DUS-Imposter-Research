@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tree Test - impostor methods</title>
+<!-- (mr-trees, 8 Dec 2026) One Florasynth tree (fl_plane LOD0) and five octahedral-impostor methods side by side, the
+     camera turning slowly round it. "Measure" runs a full 360 and fills the table: GPU time, memory, similarity to
+     LOD0, and how much each picture jumps while the camera turns. Address parameters: auto=1 (measure on load),
+     dist (metres), el (degrees), secs (seconds per turn). -->
+<style>
+  html, body { margin: 0; background: #0f1013; color: #ddd; font: 13px system-ui, sans-serif; }
+  #top { display: flex; gap: 14px; align-items: center; padding: 6px 10px; }
+  button { background: #2a3550; color: #fff; border: 0; padding: 6px 12px; border-radius: 4px; cursor: pointer; }
+  button:disabled { opacity: 0.5; }
+  #view { position: relative; }
+  .lab { position: absolute; color: #fff; font: bold 13px system-ui; text-shadow: 0 0 3px #000, 0 0 3px #000; pointer-events: none; }
+  .met { position: absolute; transform: translateY(-100%); color: #fff; font: 11px Consolas, monospace; line-height: 1.35; background: rgba(0,0,0,0.55); padding: 3px 6px; border-radius: 3px; pointer-events: none; max-width: 388px; }
+  .lab small { display: block; font-weight: normal; color: #cfd6e4; }
+  table { border-collapse: collapse; margin: 8px 10px; font: 12px Consolas, monospace; }
+  th, td { border: 1px solid #333; padding: 3px 8px; text-align: right; }
+  th { background: #1b1f28; color: #9db6e0; }
+  td:first-child, th:first-child { text-align: left; }
+  #log { padding: 4px 10px; font: 12px Consolas, monospace; color: #a1a1aa; white-space: pre; }
+  #notes { padding: 0 10px 10px; color: #a1a1aa; max-width: 1200px; line-height: 1.45; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "/repo/node_modules/three/build/three.webgpu.js",
+  "three/webgpu": "/repo/node_modules/three/build/three.webgpu.js",
+  "three/tsl": "/repo/node_modules/three/build/three.tsl.js",
+  "three/addons/": "/repo/node_modules/three/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="top"><b>Tree Test</b><a href="findings.html" style="color:#84b9f3">Findings (all results)</a><button id="measure" disabled>Measure (full 360)</button><button id="pause">Pause turn</button><button id="wire">Triangles: off</button><select id="shape"><option value="quad">Card: square (game)</option><option value="strips">Card: strips</option><option value="star">Card: star</option></select><button id="mcards" disabled>Measure card shapes</button><span style="color:#888">middle-drag: look around &middot; wheel: zoom</span><span id="state"></span></div>
+<div id="view"></div>
+<table id="table"></table>
+<table id="cards"></table>
+<div id="cardchart"></div>
+<div id="notes"></div>
+<div id="log"></div>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

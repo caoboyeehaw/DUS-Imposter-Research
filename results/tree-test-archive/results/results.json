@@ -1,0 +1,997 @@
+{
+ "when": "2026-12-08T20:31:41.732Z",
+ "tree": "/repo/src/models/Model Builder/fl_plane/LOD0.glb",
+ "tris": 28636,
+ "nearM": 40,
+ "farM": 150,
+ "elevationDeg": 12,
+ "frame": 256,
+ "heapMB": 218.9347848892212,
+ "secs": 90.22570000004768,
+ "methods": [
+  {
+   "name": "LOD0 mesh",
+   "sub": "the 3D tree (reference)",
+   "memMB": 4.013548533121744,
+   "gpuNear": 170.39360000000002,
+   "gpuFar": 88.47359999999998,
+   "forestMs": 14.1688832,
+   "drawsForest": 2048,
+   "forestMsShadow": 15.414067200000002,
+   "shadowMs": 1.2451840000000018,
+   "shadowIoU": 1,
+   "shadowArea": 1,
+   "popMaxNear": 2.0104224331905893,
+   "stepMedNear": 1.6593457418206485,
+   "popP99Near": 1.9436218294571508,
+   "lookNear": 100,
+   "dENear": 0,
+   "iouNear": 1,
+   "flipNear": 1.995340741507557,
+   "popMaxFar": 1.9006059747072135,
+   "stepMedFar": 1.4888914762080734,
+   "popP99Far": 1.7957579062903573,
+   "lookFar": 100,
+   "dEFar": 0,
+   "iouFar": 1,
+   "flipFar": 2.9212698701483073,
+   "range": [
+    {
+     "m": 3,
+     "minCover": 1,
+     "meanCover": 1
+    },
+    {
+     "m": 6,
+     "minCover": 1,
+     "meanCover": 1
+    },
+    {
+     "m": 10,
+     "minCover": 1,
+     "meanCover": 1
+    },
+    {
+     "m": 15,
+     "minCover": 1,
+     "meanCover": 1
+    },
+    {
+     "m": 25,
+     "minCover": 1,
+     "meanCover": 1
+    },
+    {
+     "m": 40,
+     "minCover": 1,
+     "meanCover": 1
+    },
+    {
+     "m": 70,
+     "minCover": 1,
+     "meanCover": 1
+    },
+    {
+     "m": 120,
+     "minCover": 1,
+     "meanCover": 1
+    },
+    {
+     "m": 200,
+     "minCover": 1,
+     "meanCover": 1
+    },
+    {
+     "m": 350,
+     "minCover": 1,
+     "meanCover": 1
+    }
+   ],
+   "goneM": [],
+   "draws": 2,
+   "tris": 28636
+  },
+  {
+   "name": "A snap",
+   "sub": "8x8 views, 64 px, nearest view, no depth",
+   "memMB": 2.6666666666666665,
+   "gpuNear": 60.62079999999999,
+   "gpuFar": 27.85280000000001,
+   "forestMs": 0.8519680000000002,
+   "drawsForest": 1024,
+   "forestMsShadow": 1.5269888000000005,
+   "shadowMs": 0.6750208000000003,
+   "shadowIoU": 0.5498949579831933,
+   "shadowArea": 1.2254901960784315,
+   "popMaxNear": 10.282524678035593,
+   "stepMedNear": 0.23568629075889366,
+   "popP99Near": 9.260352706648137,
+   "lookNear": 69.45184533862371,
+   "dENear": 2.3183171715911666,
+   "iouNear": 0.5799078240346425,
+   "flipNear": 0.03474149942329317,
+   "popMaxFar": 7.912407668988005,
+   "stepMedFar": 0.14276897076404457,
+   "popP99Far": 6.532766258137567,
+   "lookFar": 60.06128976878219,
+   "dEFar": 4.520811526827177,
+   "iouFar": 0.5744657759166402,
+   "flipFar": 0.02588111612578956,
+   "range": [
+    {
+     "m": 3,
+     "minCover": 1.167,
+     "meanCover": 1.772
+    },
+    {
+     "m": 6,
+     "minCover": 1.174,
+     "meanCover": 1.537
+    },
+    {
+     "m": 10,
+     "minCover": 1.136,
+     "meanCover": 1.352
+    },
+    {
+     "m": 15,
+     "minCover": 1.116,
+     "meanCover": 1.235
+    },
+    {
+     "m": 25,
+     "minCover": 1.039,
+     "meanCover": 1.165
+    },
+    {
+     "m": 40,
+     "minCover": 1.048,
+     "meanCover": 1.159
+    },
+    {
+     "m": 70,
+     "minCover": 1.096,
+     "meanCover": 1.171
+    },
+    {
+     "m": 120,
+     "minCover": 1.146,
+     "meanCover": 1.257
+    },
+    {
+     "m": 200,
+     "minCover": 1.083,
+     "meanCover": 1.33
+    },
+    {
+     "m": 350,
+     "minCover": 1.71,
+     "meanCover": 1.973
+    }
+   ],
+   "goneM": [],
+   "draws": 1,
+   "tris": 2
+  },
+  {
+   "name": "B game, switch OFF",
+   "sub": "8x8, 128 px, 2 views ^4 (blend2) + depth",
+   "memMB": 10.666666666666666,
+   "gpuNear": 129.43359999999998,
+   "gpuFar": 42.59840000000001,
+   "forestMs": 2.2806528,
+   "drawsForest": 1024,
+   "forestMsShadow": 3.8797311999999997,
+   "shadowMs": 1.5990783999999998,
+   "shadowIoU": 0.6613906161673262,
+   "shadowArea": 1.2164404223227752,
+   "popMaxNear": 1.9129112351506665,
+   "stepMedNear": 0.7806748757670773,
+   "popP99Near": 1.71792357861262,
+   "lookNear": 80.4113725192782,
+   "dENear": 2.033678150050045,
+   "iouNear": 0.6690054841577014,
+   "flipNear": 0.15728048957962487,
+   "popMaxFar": 1.052238276263453,
+   "stepMedFar": 0.3003078326625508,
+   "popP99Far": 0.5561855532628395,
+   "lookFar": 64.62516797226435,
+   "dEFar": 4.581800173443595,
+   "iouFar": 0.6267590018120077,
+   "flipFar": 0.015161828259973531,
+   "range": [
+    {
+     "m": 3,
+     "minCover": 1.242,
+     "meanCover": 1.699
+    },
+    {
+     "m": 6,
+     "minCover": 1.294,
+     "meanCover": 1.453
+    },
+    {
+     "m": 10,
+     "minCover": 1.092,
+     "meanCover": 1.306
+    },
+    {
+     "m": 15,
+     "minCover": 1.083,
+     "meanCover": 1.215
+    },
+    {
+     "m": 25,
+     "minCover": 1.11,
+     "meanCover": 1.151
+    },
+    {
+     "m": 40,
+     "minCover": 1.087,
+     "meanCover": 1.137
+    },
+    {
+     "m": 70,
+     "minCover": 1.091,
+     "meanCover": 1.161
+    },
+    {
+     "m": 120,
+     "minCover": 1.132,
+     "meanCover": 1.263
+    },
+    {
+     "m": 200,
+     "minCover": 1.034,
+     "meanCover": 1.289
+    },
+    {
+     "m": 350,
+     "minCover": 1.609,
+     "meanCover": 1.863
+    }
+   ],
+   "goneM": [],
+   "draws": 1,
+   "tris": 2
+  },
+  {
+   "name": "1  3-view blend",
+   "sub": "8x8, 128 px, 3 views plain + depth",
+   "memMB": 10.666666666666666,
+   "gpuNear": 134.34879999999993,
+   "gpuFar": 47.51360000000002,
+   "forestMs": 2.0578304,
+   "drawsForest": 1024,
+   "forestMsShadow": 2.2478848,
+   "shadowMs": 0.19005440000000018,
+   "shadowIoU": 0.6802995391705069,
+   "shadowArea": 1.1998491704374057,
+   "popMaxNear": 0.896420437561231,
+   "stepMedNear": 0.6451994035843903,
+   "popP99Near": 0.8119358969110044,
+   "lookNear": 81.0389468264855,
+   "dENear": 2.096024870408032,
+   "iouNear": 0.6843455033429251,
+   "flipNear": 0.13857670445502834,
+   "popMaxFar": 0.40956856583443163,
+   "stepMedFar": 0.2030229928358546,
+   "popP99Far": 0.3790668568951743,
+   "lookFar": 64.78801685335928,
+   "dEFar": 4.677471441497159,
+   "iouFar": 0.6325940950102817,
+   "flipFar": 0.006696841957011442,
+   "range": [
+    {
+     "m": 3,
+     "minCover": 1.249,
+     "meanCover": 1.725
+    },
+    {
+     "m": 6,
+     "minCover": 1.329,
+     "meanCover": 1.476
+    },
+    {
+     "m": 10,
+     "minCover": 1.15,
+     "meanCover": 1.32
+    },
+    {
+     "m": 15,
+     "minCover": 1.113,
+     "meanCover": 1.228
+    },
+    {
+     "m": 25,
+     "minCover": 1.092,
+     "meanCover": 1.148
+    },
+    {
+     "m": 40,
+     "minCover": 1.076,
+     "meanCover": 1.139
+    },
+    {
+     "m": 70,
+     "minCover": 1.088,
+     "meanCover": 1.167
+    },
+    {
+     "m": 120,
+     "minCover": 1.135,
+     "meanCover": 1.269
+    },
+    {
+     "m": 200,
+     "minCover": 1.058,
+     "meanCover": 1.29
+    },
+    {
+     "m": 350,
+     "minCover": 1.623,
+     "meanCover": 1.88
+    }
+   ],
+   "goneM": [],
+   "draws": 1,
+   "tris": 2
+  },
+  {
+   "name": "2  3-view + AO",
+   "sub": "as 1, crown shade from baked depth",
+   "memMB": 10.666666666666666,
+   "gpuNear": 134.34879999999993,
+   "gpuFar": 49.152000000000015,
+   "forestMs": 2.0054016000000003,
+   "drawsForest": 1024,
+   "forestMsShadow": 2.2151168,
+   "shadowMs": 0.20971519999999977,
+   "shadowIoU": 0.6802995391705069,
+   "shadowArea": 1.1998491704374057,
+   "popMaxNear": 0.8919113237300142,
+   "stepMedNear": 0.6459667249326005,
+   "popP99Near": 0.8101585044174747,
+   "lookNear": 80.4895178167606,
+   "dENear": 2.700730696905725,
+   "iouNear": 0.6858065161962854,
+   "flipNear": 0.1328199468765848,
+   "popMaxFar": 0.41449639878796235,
+   "stepMedFar": 0.20604835358949808,
+   "popP99Far": 0.38253653357521844,
+   "lookFar": 63.971252710464725,
+   "dEFar": 5.3048727508543045,
+   "iouFar": 0.6333272142210518,
+   "flipFar": 0.006696841957011442,
+   "range": [
+    {
+     "m": 3,
+     "minCover": 1.249,
+     "meanCover": 1.726
+    },
+    {
+     "m": 6,
+     "minCover": 1.329,
+     "meanCover": 1.477
+    },
+    {
+     "m": 10,
+     "minCover": 1.15,
+     "meanCover": 1.323
+    },
+    {
+     "m": 15,
+     "minCover": 1.113,
+     "meanCover": 1.231
+    },
+    {
+     "m": 25,
+     "minCover": 1.092,
+     "meanCover": 1.153
+    },
+    {
+     "m": 40,
+     "minCover": 1.077,
+     "meanCover": 1.146
+    },
+    {
+     "m": 70,
+     "minCover": 1.088,
+     "meanCover": 1.175
+    },
+    {
+     "m": 120,
+     "minCover": 1.135,
+     "meanCover": 1.275
+    },
+    {
+     "m": 200,
+     "minCover": 1.058,
+     "meanCover": 1.295
+    },
+    {
+     "m": 350,
+     "minCover": 1.623,
+     "meanCover": 1.88
+    }
+   ],
+   "goneM": [],
+   "draws": 1,
+   "tris": 2
+  },
+  {
+   "name": "3  12x12 views = game, switch ON",
+   "sub": "12x12, 128 px, 3 views plain + depth",
+   "memMB": 24,
+   "gpuNear": 134.34879999999993,
+   "gpuFar": 49.152000000000015,
+   "forestMs": 2.5624575999999997,
+   "drawsForest": 1024,
+   "forestMsShadow": 2.4772608,
+   "shadowMs": -0.08519679999999985,
+   "shadowIoU": 0.7233294255568582,
+   "shadowArea": 1.2171945701357465,
+   "popMaxNear": 0.7687823994130623,
+   "stepMedNear": 0.5882308256643686,
+   "popP99Near": 0.713180004519507,
+   "lookNear": 84.9182164786584,
+   "dENear": 2.449079344109478,
+   "iouNear": 0.7210747257078572,
+   "flipNear": 0.07207219947536253,
+   "popMaxFar": 0.48391563137706256,
+   "stepMedFar": 0.2158428033075805,
+   "popP99Far": 0.36387712220257185,
+   "lookFar": 67.28745043598137,
+   "dEFar": 4.850129337204374,
+   "iouFar": 0.6598119676304692,
+   "flipFar": 0.0069631642678560065,
+   "range": [
+    {
+     "m": 3,
+     "minCover": 1.144,
+     "meanCover": 1.671
+    },
+    {
+     "m": 6,
+     "minCover": 1.23,
+     "meanCover": 1.438
+    },
+    {
+     "m": 10,
+     "minCover": 1.106,
+     "meanCover": 1.308
+    },
+    {
+     "m": 15,
+     "minCover": 1.169,
+     "meanCover": 1.232
+    },
+    {
+     "m": 25,
+     "minCover": 1.11,
+     "meanCover": 1.154
+    },
+    {
+     "m": 40,
+     "minCover": 1.093,
+     "meanCover": 1.145
+    },
+    {
+     "m": 70,
+     "minCover": 1.095,
+     "meanCover": 1.165
+    },
+    {
+     "m": 120,
+     "minCover": 1.152,
+     "meanCover": 1.284
+    },
+    {
+     "m": 200,
+     "minCover": 1.055,
+     "meanCover": 1.308
+    },
+    {
+     "m": 350,
+     "minCover": 1.609,
+     "meanCover": 1.922
+    }
+   ],
+   "goneM": [],
+   "draws": 1,
+   "tris": 2
+  },
+  {
+   "name": "Florasynth, flat green",
+   "sub": "fl_plane LOD0 mesh, no pictures",
+   "memMB": 1.3468818664550781,
+   "gpuNear": 149.09439999999995,
+   "gpuFar": 81.91999999999996,
+   "forestMs": 13.244825599999999,
+   "drawsForest": 2048,
+   "forestMsShadow": 12.596019199999999,
+   "shadowMs": -0.6488063999999998,
+   "shadowIoU": 0.8445859872611465,
+   "shadowArea": 1.1840120663650076,
+   "popMaxNear": 1.336831375093408,
+   "stepMedNear": 1.076523899110322,
+   "popP99Near": 1.325738968759988,
+   "lookNear": 95.66365841438306,
+   "dENear": 1.9091396055951164,
+   "iouNear": 0.8088572872176579,
+   "flipNear": 1.2780467633292005,
+   "popMaxFar": 1.3083821976170786,
+   "stepMedFar": 1.0242986011925952,
+   "popP99Far": 1.2574983545631733,
+   "lookFar": 81.77727810609123,
+   "dEFar": 2.815536301152339,
+   "iouFar": 0.7148044315404717,
+   "flipFar": 1.503959561922724,
+   "range": [
+    {
+     "m": 3,
+     "minCover": 1.128,
+     "meanCover": 1.254
+    },
+    {
+     "m": 6,
+     "minCover": 1.185,
+     "meanCover": 1.258
+    },
+    {
+     "m": 10,
+     "minCover": 1.21,
+     "meanCover": 1.237
+    },
+    {
+     "m": 15,
+     "minCover": 1.207,
+     "meanCover": 1.223
+    },
+    {
+     "m": 25,
+     "minCover": 1.206,
+     "meanCover": 1.221
+    },
+    {
+     "m": 40,
+     "minCover": 1.159,
+     "meanCover": 1.177
+    },
+    {
+     "m": 70,
+     "minCover": 1.134,
+     "meanCover": 1.167
+    },
+    {
+     "m": 120,
+     "minCover": 1.211,
+     "meanCover": 1.285
+    },
+    {
+     "m": 200,
+     "minCover": 1.187,
+     "meanCover": 1.349
+    },
+    {
+     "m": 350,
+     "minCover": 1.928,
+     "meanCover": 2.14
+    }
+   ],
+   "goneM": [],
+   "draws": 2,
+   "tris": 28636
+  },
+  {
+   "name": "F  Florasynth's own impostor",
+   "sub": "their 8x8 sheet (256 px views) + their docs shader: 3 views, no depth",
+   "memMB": 42.666666666666664,
+   "gpuNear": 91.75039999999998,
+   "gpuFar": 40.960000000000015,
+   "forestMs": 1.5007743999999996,
+   "drawsForest": 1024,
+   "forestMsShadow": 1.5204352000000003,
+   "shadowMs": 0.0196608000000007,
+   "shadowIoU": 0.5582172701949861,
+   "shadowArea": 1.1093514328808447,
+   "popMaxNear": 0.9953996780308981,
+   "stepMedNear": 0.48767057887966286,
+   "popP99Near": 0.8422736355501633,
+   "lookNear": 71.86251006537931,
+   "dENear": 1.7669269981072173,
+   "iouNear": 0.5723338454076023,
+   "flipNear": 0.028602320026040504,
+   "popMaxFar": 0.4790424470464251,
+   "stepMedFar": 0.22085789460529628,
+   "popP99Far": 0.4240302249290814,
+   "lookFar": 58.78120295373811,
+   "dEFar": 4.983567337845745,
+   "iouFar": 0.587789413128752,
+   "flipFar": 0.004348897706337727,
+   "range": [
+    {
+     "m": 3,
+     "minCover": 1.188,
+     "meanCover": 1.636
+    },
+    {
+     "m": 6,
+     "minCover": 1.13,
+     "meanCover": 1.448
+    },
+    {
+     "m": 10,
+     "minCover": 1.127,
+     "meanCover": 1.315
+    },
+    {
+     "m": 15,
+     "minCover": 1.099,
+     "meanCover": 1.201
+    },
+    {
+     "m": 25,
+     "minCover": 0.923,
+     "meanCover": 1.03
+    },
+    {
+     "m": 40,
+     "minCover": 0.902,
+     "meanCover": 1.028
+    },
+    {
+     "m": 70,
+     "minCover": 0.991,
+     "meanCover": 1.089
+    },
+    {
+     "m": 120,
+     "minCover": 1.121,
+     "meanCover": 1.219
+    },
+    {
+     "m": 200,
+     "minCover": 1.061,
+     "meanCover": 1.269
+    },
+    {
+     "m": 350,
+     "minCover": 1.638,
+     "meanCover": 1.936
+    }
+   ],
+   "goneM": [],
+   "draws": 1,
+   "tris": 2
+  },
+  {
+   "name": "3 + strips",
+   "sub": "12x12 (game, switch ON) on 8 strips",
+   "memMB": 24.016616821289062,
+   "gpuNear": 113.04959999999997,
+   "gpuFar": 52.42880000000001,
+   "forestMs": 1.7432575999999997,
+   "drawsForest": 1024,
+   "forestMsShadow": 2.6083328000000003,
+   "shadowMs": 0.8650752000000006,
+   "shadowIoU": 0.7233294255568582,
+   "shadowArea": 1.2171945701357465,
+   "popMaxNear": 0.7704248175962026,
+   "stepMedNear": 0.5917321019566865,
+   "popP99Near": 0.7142988911181826,
+   "lookNear": 84.92151125137522,
+   "dENear": 2.4466129989526113,
+   "iouNear": 0.7210504448085073,
+   "flipNear": 0.07827293426948324,
+   "popMaxFar": 0.48939720034933226,
+   "stepMedFar": 0.21642841802874827,
+   "popP99Far": 0.36640505027639997,
+   "lookFar": 67.29086783344361,
+   "dEFar": 4.850272782194437,
+   "iouFar": 0.6598635794339412,
+   "flipFar": 0.011701500025906742,
+   "range": [
+    {
+     "m": 3,
+     "minCover": 1.144,
+     "meanCover": 1.671
+    },
+    {
+     "m": 6,
+     "minCover": 1.23,
+     "meanCover": 1.437
+    },
+    {
+     "m": 10,
+     "minCover": 1.106,
+     "meanCover": 1.307
+    },
+    {
+     "m": 15,
+     "minCover": 1.169,
+     "meanCover": 1.232
+    },
+    {
+     "m": 25,
+     "minCover": 1.11,
+     "meanCover": 1.154
+    },
+    {
+     "m": 40,
+     "minCover": 1.093,
+     "meanCover": 1.145
+    },
+    {
+     "m": 70,
+     "minCover": 1.094,
+     "meanCover": 1.165
+    },
+    {
+     "m": 120,
+     "minCover": 1.152,
+     "meanCover": 1.284
+    },
+    {
+     "m": 200,
+     "minCover": 1.055,
+     "meanCover": 1.308
+    },
+    {
+     "m": 350,
+     "minCover": 1.609,
+     "meanCover": 1.922
+    }
+   ],
+   "goneM": [],
+   "draws": 1,
+   "tris": 16
+  },
+  {
+   "name": "3 + star",
+   "sub": "12x12 (game, switch ON) on a 16-triangle star",
+   "memMB": 24.016616821289062,
+   "gpuNear": 129.43359999999998,
+   "gpuFar": 50.79040000000001,
+   "forestMs": 2.0119551999999996,
+   "drawsForest": 1024,
+   "forestMsShadow": 2.78528,
+   "shadowMs": 0.7733248000000006,
+   "shadowIoU": 0.7233294255568582,
+   "shadowArea": 1.2171945701357465,
+   "popMaxNear": 0.766865799456009,
+   "stepMedNear": 0.5886877521291328,
+   "popP99Near": 0.7088622653421941,
+   "lookNear": 84.9179539197085,
+   "dENear": 2.448786835133362,
+   "iouNear": 0.7210640516972886,
+   "flipNear": 0.07225969267805088,
+   "popMaxFar": 0.4850771996821342,
+   "stepMedFar": 0.21558974012029622,
+   "popP99Far": 0.35800548909784674,
+   "lookFar": 67.28855577477528,
+   "dEFar": 4.850978328276684,
+   "iouFar": 0.6598093111251776,
+   "flipFar": 0.007765877705680393,
+   "range": [
+    {
+     "m": 3,
+     "minCover": 1.144,
+     "meanCover": 1.671
+    },
+    {
+     "m": 6,
+     "minCover": 1.231,
+     "meanCover": 1.438
+    },
+    {
+     "m": 10,
+     "minCover": 1.106,
+     "meanCover": 1.308
+    },
+    {
+     "m": 15,
+     "minCover": 1.169,
+     "meanCover": 1.232
+    },
+    {
+     "m": 25,
+     "minCover": 1.11,
+     "meanCover": 1.154
+    },
+    {
+     "m": 40,
+     "minCover": 1.093,
+     "meanCover": 1.145
+    },
+    {
+     "m": 70,
+     "minCover": 1.094,
+     "meanCover": 1.165
+    },
+    {
+     "m": 120,
+     "minCover": 1.152,
+     "meanCover": 1.284
+    },
+    {
+     "m": 200,
+     "minCover": 1.055,
+     "meanCover": 1.308
+    },
+    {
+     "m": 350,
+     "minCover": 1.609,
+     "meanCover": 1.922
+    }
+   ],
+   "goneM": [],
+   "draws": 1,
+   "tris": 16
+  },
+  {
+   "name": "F + strips",
+   "sub": "Florasynth's own on 8 strips",
+   "memMB": 42.67339579264323,
+   "gpuNear": 91.75039999999998,
+   "gpuFar": 52.42880000000001,
+   "forestMs": 1.3565952000000001,
+   "drawsForest": 1024,
+   "forestMsShadow": 1.6777216000000001,
+   "shadowMs": 0.32112640000000003,
+   "shadowIoU": 0.5582172701949861,
+   "shadowArea": 1.1093514328808447,
+   "popMaxNear": 0.9992245225487847,
+   "stepMedNear": 0.48843637929845085,
+   "popP99Near": 0.839308489165177,
+   "lookNear": 71.86523198071683,
+   "dENear": 1.7664408321614735,
+   "iouNear": 0.5723131788272889,
+   "flipNear": 0.03446842809311033,
+   "popMaxFar": 0.48600288428099786,
+   "stepMedFar": 0.22069307896462115,
+   "popP99Far": 0.42661926906551595,
+   "lookFar": 58.78383429676279,
+   "dEFar": 4.983759767091615,
+   "iouFar": 0.5878019716028134,
+   "flipFar": 0.007165016169523441,
+   "range": [
+    {
+     "m": 3,
+     "minCover": 1.188,
+     "meanCover": 1.636
+    },
+    {
+     "m": 6,
+     "minCover": 1.13,
+     "meanCover": 1.448
+    },
+    {
+     "m": 10,
+     "minCover": 1.127,
+     "meanCover": 1.315
+    },
+    {
+     "m": 15,
+     "minCover": 1.099,
+     "meanCover": 1.201
+    },
+    {
+     "m": 25,
+     "minCover": 0.922,
+     "meanCover": 1.03
+    },
+    {
+     "m": 40,
+     "minCover": 0.901,
+     "meanCover": 1.028
+    },
+    {
+     "m": 70,
+     "minCover": 0.991,
+     "meanCover": 1.089
+    },
+    {
+     "m": 120,
+     "minCover": 1.121,
+     "meanCover": 1.219
+    },
+    {
+     "m": 200,
+     "minCover": 1.061,
+     "meanCover": 1.269
+    },
+    {
+     "m": 350,
+     "minCover": 1.638,
+     "meanCover": 1.927
+    }
+   ],
+   "goneM": [],
+   "draws": 1,
+   "tris": 16
+  },
+  {
+   "name": "F + star",
+   "sub": "Florasynth's own on a 16-triangle star",
+   "memMB": 42.67339579264323,
+   "gpuNear": 108.13439999999996,
+   "gpuFar": 52.42880000000001,
+   "forestMs": 1.2058624000000004,
+   "drawsForest": 1024,
+   "forestMsShadow": 1.8153472,
+   "shadowMs": 0.6094847999999995,
+   "shadowIoU": 0.5582172701949861,
+   "shadowArea": 1.1093514328808447,
+   "popMaxNear": 1.0033722064433954,
+   "stepMedNear": 0.487284118038625,
+   "popP99Near": 0.84232678187767,
+   "lookNear": 71.86296713808383,
+   "dENear": 1.766809506580077,
+   "iouNear": 0.572339034741882,
+   "flipNear": 0.028554119042278947,
+   "popMaxFar": 0.4770247995715928,
+   "stepMedFar": 0.21970955482771937,
+   "popP99Far": 0.4219488919263259,
+   "lookFar": 58.77949599878287,
+   "dEFar": 4.983689581539628,
+   "iouFar": 0.5877689900377908,
+   "flipFar": 0.0045922318863234925,
+   "range": [
+    {
+     "m": 3,
+     "minCover": 1.188,
+     "meanCover": 1.636
+    },
+    {
+     "m": 6,
+     "minCover": 1.13,
+     "meanCover": 1.448
+    },
+    {
+     "m": 10,
+     "minCover": 1.127,
+     "meanCover": 1.315
+    },
+    {
+     "m": 15,
+     "minCover": 1.099,
+     "meanCover": 1.201
+    },
+    {
+     "m": 25,
+     "minCover": 0.923,
+     "meanCover": 1.03
+    },
+    {
+     "m": 40,
+     "minCover": 0.902,
+     "meanCover": 1.028
+    },
+    {
+     "m": 70,
+     "minCover": 0.991,
+     "meanCover": 1.09
+    },
+    {
+     "m": 120,
+     "minCover": 1.121,
+     "meanCover": 1.219
+    },
+    {
+     "m": 200,
+     "minCover": 1.061,
+     "meanCover": 1.269
+    },
+    {
+     "m": 350,
+     "minCover": 1.638,
+     "meanCover": 1.936
+    }
+   ],
+   "goneM": [],
+   "draws": 1,
+   "tris": 16
+  }
+ ]
+}
